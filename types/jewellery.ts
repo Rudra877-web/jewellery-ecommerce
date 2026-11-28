@@ -30,6 +30,11 @@ export interface ProductData {
     slug: string;
   };
   subcategory?: string | null;
+  sizes?: string | null;
+  colors?: string | null;
+  groupId?: string | null;
+  isClearance?: boolean;
+  clearancePrice?: number | null;
   createdAt?: string | Date;
 }
 
@@ -69,6 +74,8 @@ export interface CartItem {
   metal: string;
   purity: string;
   weightGrams: number;
+  size?: string;
+  color?: string;
 }
 
 export interface OrderItemInput {
@@ -80,6 +87,8 @@ export interface OrderItemInput {
   image: string;
   metal?: string;
   purity?: string;
+  size?: string;
+  color?: string;
 }
 
 export interface CheckoutFormValues {

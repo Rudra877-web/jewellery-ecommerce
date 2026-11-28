@@ -53,9 +53,11 @@ export default function ProductCard({ product }: ProductCardProps) {
   const primaryImage = imagesList[0] || FALLBACK_JEWELLERY_IMAGE;
   const secondaryImage = imagesList[1] || primaryImage;
 
+  const effectivePrice = product.isClearance && product.clearancePrice ? product.clearancePrice : product.price;
+
   const discountPercent =
-    product.mrp > product.price
-      ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
+    product.mrp > effectivePrice
+      ? Math.round(((product.mrp - effectivePrice) / product.mrp) * 100)
       : 0;
 
   const handleQuickAdd = (e: React.MouseEvent) => {
@@ -67,7 +69,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       sku: product.sku,
       name: product.name,
       slug: product.slug,
-      price: product.price,
+      price: effectivePrice,
       mrp: product.mrp,
       image: primaryImage,
       stock: product.stock,
@@ -100,6 +102,11 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Badges Overlay (Top-Left) */}
         <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1 items-start z-10 pointer-events-none">
+          {product.isClearance && (
+            <span className="inline-flex items-center gap-1 bg-gradient-to-r from-rose-600 to-amber-600 text-white text-[8px] sm:text-[9.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md animate-pulse border border-rose-300">
+              🔥 CLEARANCE
+            </span>
+          )}
           {product.isBestseller && (
             <span className="inline-flex items-center gap-1 bg-stone-950/90 backdrop-blur-sm text-[#FAF8F5] text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-sm border border-[#D4AF37]/50">
               <Sparkles className="w-2.5 h-2.5 text-[#D4AF37]" />
@@ -132,11 +139,11 @@ export default function ProductCard({ product }: ProductCardProps) {
           />
         </button>
 
-        {/* Metal & Purity Badge (Bottom-Left) */}
+        {/* Anti-Tarnish Metal Badge (Bottom-Left) */}
         <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-10 pointer-events-none">
-          <span className="bg-white/95 backdrop-blur-md text-stone-900 text-[8.5px] sm:text-[10px] font-semibold tracking-wide px-2 py-0.5 rounded border border-[#D4AF37]/40 shadow-sm flex items-center gap-1">
+          <span className="bg-white/95 backdrop-blur-md text-stone-900 text-[8.5px] sm:text-[9.5px] font-semibold tracking-wide px-2 py-0.5 rounded border border-[#D4AF37]/40 shadow-sm flex items-center gap-1">
             <ShieldCheck className="w-2.5 h-2.5 text-[#9A7B1C]" />
-            {product.purity} {product.metal}
+            Anti-Tarnish Polish
           </span>
         </div>
       </div>
@@ -158,10 +165,10 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Pricing & Add to Cart button - Separated from Link */}
         <div className="pt-1.5 sm:pt-2 border-t border-stone-100 flex items-center justify-between gap-1">
           <div className="min-w-0">
-            <div className="text-sm sm:text-lg font-bold text-stone-900 truncate">
-              ₹{product.price.toLocaleString('en-IN')}
+            <div className={`text-sm sm:text-lg font-bold truncate ${product.isClearance ? 'text-rose-700' : 'text-stone-900'}`}>
+              ₹{effectivePrice.toLocaleString('en-IN')}
             </div>
-            {product.mrp > product.price && (
+            {product.mrp > effectivePrice && (
               <div className="text-[10px] sm:text-xs text-stone-400 line-through truncate">
                 ₹{product.mrp.toLocaleString('en-IN')}
               </div>

@@ -19,7 +19,7 @@ export default function HeroSlider({ slides }: HeroSliderProps) {
     {
       id: 'default-1',
       title: 'The Royal Heritage Bridal Collection',
-      subtitle: 'Handcrafted 22K Hallmarked Gold, Uncut Polki Diamonds & Zambian Emeralds.',
+      subtitle: 'Handcrafted Anti-Tarnish, 18K Micro Gold PVD Plated & Sparkling CZ Stones.',
       ctaText: 'Explore Bridal Collection',
       ctaLink: '/category/necklaces',
       imageUrl: '/products/gold-temple-haaram.jpg',

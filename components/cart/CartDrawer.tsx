@@ -77,7 +77,7 @@ export default function CartDrawer() {
                 </div>
                 <h3 className="font-serif text-xl font-medium text-stone-800">Your bag is empty</h3>
                 <p className="text-xs text-stone-500 max-w-xs">
-                  Discover exquisite pieces handcrafted in 22K Gold, natural diamonds, and uncut polki.
+                  Discover exquisite anti-tarnish, waterproof and 18K gold-plated fashion jewellery.
                 </p>
                 <button
                   onClick={closeDrawer}
@@ -87,8 +87,8 @@ export default function CartDrawer() {
                 </button>
               </div>
             ) : (
-              items.map((item) => (
-                <div key={item.sku} className="py-4 flex gap-3 sm:gap-4">
+              items.map((item, itemIdx) => (
+                <div key={`${item.sku}-${item.size || ''}-${item.color || ''}-${itemIdx}`} className="py-4 flex gap-3 sm:gap-4">
                   {/* Thumbnail */}
                   <div className="w-16 h-16 sm:w-20 sm:h-20 bg-stone-100 rounded-xl overflow-hidden flex-shrink-0 border border-stone-200">
                     <img
@@ -118,11 +118,21 @@ export default function CartDrawer() {
                       </button>
                     </div>
 
-                    <div className="text-[10px] sm:text-[11px] text-stone-500 mt-0.5 flex items-center gap-2">
-                      <span className="bg-stone-100 px-1.5 py-0.5 rounded text-stone-700 font-medium">
-                        {item.purity} {item.metal}
+                    {/* Variant Badges (Size / Color) */}
+                    <div className="text-[10px] sm:text-[11px] text-stone-500 mt-1 flex flex-wrap items-center gap-1.5">
+                      {item.size && (
+                        <span className="bg-[#FAF8F5] border border-[#D4AF37]/30 text-[#9A7B1C] px-2 py-0.5 rounded font-semibold">
+                          Size: {item.size}
+                        </span>
+                      )}
+                      {item.color && (
+                        <span className="bg-stone-100 border border-stone-200 text-stone-700 px-2 py-0.5 rounded font-medium">
+                          {item.color}
+                        </span>
+                      )}
+                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded text-[9.5px] font-semibold">
+                        Anti-Tarnish
                       </span>
-                      <span>{item.weightGrams}g</span>
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-between gap-2">

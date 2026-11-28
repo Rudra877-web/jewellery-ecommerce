@@ -28,7 +28,12 @@ export const useCartStore = create<CartState>()(
 
       addItem: (product, qty = 1) => {
         set((state) => {
-          const existingIndex = state.items.findIndex((i) => i.sku === product.sku);
+          const existingIndex = state.items.findIndex(
+            (i) =>
+              i.sku === product.sku &&
+              (i.size || '') === (product.size || '') &&
+              (i.color || '') === (product.color || '')
+          );
           if (existingIndex > -1) {
             const nextItems = [...state.items];
             const current = nextItems[existingIndex];
@@ -37,7 +42,10 @@ export const useCartStore = create<CartState>()(
             return { items: nextItems, isDrawerOpen: true };
           } else {
             return {
-              items: [...state.items, { ...product, quantity: Math.min(qty, product.stock || 99) }],
+              items: [
+                ...state.items,
+                { ...product, quantity: Math.min(qty, product.stock || 99) },
+              ],
               isDrawerOpen: true,
             };
           }

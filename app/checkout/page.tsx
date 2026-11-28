@@ -16,6 +16,7 @@ import {
   Sparkles,
   User as UserIcon,
   LogIn,
+  AlertTriangle,
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -54,6 +55,8 @@ export default function CheckoutPage() {
   });
 
   const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [pincodeBlocked, setPincodeBlocked] = useState(false);
+  const [pincodeBlockReason, setPincodeBlockReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -83,7 +86,7 @@ export default function CheckoutPage() {
     });
   }, [fetchUser]);
 
-  // Auto-fill City & State from 6-digit Indian PIN code
+  // Auto-fill City & State from 6-digit Indian PIN code & verify blacklist
   useEffect(() => {
     const cleanPin = form.pincode.trim().replace(/\D/g, '');
     if (cleanPin.length === 6) {
@@ -96,15 +99,28 @@ export default function CheckoutPage() {
         .then((res) => res.json())
         .then((data) => {
           if (data.success) {
-            setForm((prev) => ({
-              ...prev,
-              city: data.city || prev.city,
-              state: data.state || prev.state,
-            }));
+            if (data.blacklisted || data.serviceable === false) {
+              setPincodeBlocked(true);
+              const reason = data.reason || data.error || 'Restricted delivery zone';
+              setPincodeBlockReason(reason);
+              setErrorMessage(`Delivery is unserviceable to PIN code ${cleanPin}. ${reason}`);
+            } else {
+              setPincodeBlocked(false);
+              setPincodeBlockReason('');
+              setErrorMessage('');
+              setForm((prev) => ({
+                ...prev,
+                city: data.city || prev.city,
+                state: data.state || prev.state,
+              }));
+            }
           }
         })
         .catch(() => {})
         .finally(() => setPincodeLoading(false));
+    } else {
+      setPincodeBlocked(false);
+      setPincodeBlockReason('');
     }
   }, [form.pincode]);
 
@@ -129,6 +145,11 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (pincodeBlocked) {
+      setErrorMessage(`Cannot place order: PIN code ${form.pincode} is not serviceable for shipping (${pincodeBlockReason}). Please provide an alternative delivery address.`);
+      return;
+    }
+
     setSubmitting(true);
 
     // 1. CASH ON DELIVERY (COD)
@@ -143,6 +164,8 @@ export default function CheckoutPage() {
             items: items.map((i) => ({
               sku: i.sku,
               quantity: i.quantity,
+              size: i.size || null,
+              color: i.color || null,
             })),
           }),
         });
@@ -168,7 +191,12 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
+          items: items.map((i) => ({
+            sku: i.sku,
+            quantity: i.quantity,
+            size: i.size || null,
+            color: i.color || null,
+          })),
         }),
       });
 
@@ -187,7 +215,7 @@ export default function CheckoutPage() {
           key: keyId,
           amount: amount,
           currency: currency || 'INR',
-          name: 'Jewellery Mate',
+          name: 'Shree Fashion Jewellery',
           description: `Order #${orderNumber}`,
           order_id: razorpayOrderId,
           prefill: {
@@ -211,7 +239,12 @@ export default function CheckoutPage() {
                   orderNumber,
                   userId: user?.id || null,
                   ...form,
-                  items: items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
+                  items: items.map((i) => ({
+                    sku: i.sku,
+                    quantity: i.quantity,
+                    size: i.size || null,
+                    color: i.color || null,
+                  })),
                 }),
               });
 
@@ -518,6 +551,19 @@ export default function CheckoutPage() {
                   </label>
                 )}
 
+                {/* Blacklisted Pincode Warning Banner */}
+                {pincodeBlocked && (
+                  <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-xl text-xs flex items-start gap-3 text-rose-800 shadow-sm animate-in fade-in">
+                    <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block text-rose-950">Shipping Unserviceable to this PIN Code</span>
+                      <p className="mt-0.5 text-rose-700">
+                        PIN code <strong>{form.pincode}</strong> is currently not serviceable ({pincodeBlockReason}). Cash on Delivery and Prepaid shipping are blocked for this pincode. Please provide an alternative delivery address.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2 p-3 bg-stone-50 rounded-lg text-[11px] text-stone-600 border border-stone-200">
                   <Truck className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
                   <span>Blue Dart Express Insured Delivery: Estimated 2-4 business days upon dispatch.</span>
@@ -610,8 +656,8 @@ export default function CheckoutPage() {
 
               {/* Items List */}
               <div className="divide-y divide-stone-100 max-h-72 overflow-y-auto pr-1">
-                {items.map((item) => (
-                  <div key={item.sku} className="py-3 flex gap-3">
+                {items.map((item, idx) => (
+                  <div key={`${item.sku}-${item.size || ''}-${item.color || ''}-${idx}`} className="py-3 flex gap-3">
                     <img
                       src={item.image || FALLBACK_JEWELLERY_IMAGE}
                       alt={item.name}
@@ -623,6 +669,20 @@ export default function CheckoutPage() {
                       <p className="text-[10px] text-stone-500">
                         SKU: {item.sku} • {item.purity} {item.metal}
                       </p>
+                      {(item.size || item.color) && (
+                        <div className="flex flex-wrap items-center gap-1 mt-1">
+                          {item.size && (
+                            <span className="text-[9.5px] bg-stone-100 border border-stone-200 text-stone-700 px-1.5 py-0.2 rounded font-medium">
+                              Size: {item.size}
+                            </span>
+                          )}
+                          {item.color && (
+                            <span className="text-[9.5px] bg-[#FAF3D1] border border-[#D4AF37]/50 text-stone-800 px-1.5 py-0.2 rounded font-medium">
+                              Finish: {item.color}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="flex justify-between items-center mt-1 text-xs">
                         <span className="text-stone-500">Qty: {item.quantity}</span>
                         <span className="font-semibold text-stone-900">
@@ -666,11 +726,13 @@ export default function CheckoutPage() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full py-4 bg-[#D4AF37] hover:bg-[#B38F24] text-stone-950 font-bold text-xs uppercase tracking-widest rounded-xl transition-all shadow-md hover:shadow-xl hover:scale-[1.01] flex items-center justify-center gap-2 disabled:opacity-50"
+                disabled={submitting || pincodeBlocked}
+                className="w-full py-4 bg-[#D4AF37] hover:bg-[#B38F24] text-stone-950 font-bold text-xs uppercase tracking-widest rounded-xl transition-all shadow-md hover:shadow-xl hover:scale-[1.01] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <span>Securing Order & Payment...</span>
+                ) : pincodeBlocked ? (
+                  <span className="text-rose-950">Shipping Blocked for PIN {form.pincode}</span>
                 ) : (
                   <>
                     <span>
@@ -685,7 +747,7 @@ export default function CheckoutPage() {
               <div className="space-y-2 pt-2 border-t border-stone-100 text-[11px] text-stone-500">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
-                  <span>100% BIS Hallmarked & Authenticity Guaranteed</span>
+                  <span>100% Anti-Tarnish & Waterproof Certified Jewellery</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />

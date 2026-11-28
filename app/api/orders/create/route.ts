@@ -33,6 +33,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Your cart is empty.' }, { status: 400 });
     }
 
+    // 1b. Server-side Pincode Blacklist Check
+    const cleanPin = pincode.trim().replace(/\D/g, '');
+    let pincodeRule = null;
+    let settings = null;
+    try {
+      pincodeRule = await prisma.pincodeRule.findUnique({ where: { pincode: cleanPin } });
+      settings = await prisma.adminSettings.findUnique({ where: { id: 'default' } });
+    } catch (e) {
+      console.warn('[Order Creation]: Error checking pincode rule:', e);
+    }
+
+    const mode = settings?.pincodeMode || 'BLACKLIST';
+    if (mode === 'BLACKLIST' && pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
+      return NextResponse.json({
+        error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pincodeRule.reason || 'Restricted delivery zone'}). Please choose an alternate address.`
+      }, { status: 400 });
+    }
+    if (mode === 'WHITELIST' && (!pincodeRule || pincodeRule.type !== 'ALLOWED' || !pincodeRule.isActive)) {
+      return NextResponse.json({
+        error: `Delivery is currently unserviceable to PIN code ${cleanPin}.`
+      }, { status: 400 });
+    }
+
     // 2. Fetch fresh prices and verify stock from DB
     const skus = items.map((i: { sku: string }) => i.sku);
     const dbProducts = await prisma.product.findMany({
@@ -51,6 +74,8 @@ export async function POST(req: NextRequest) {
       image: string;
       metal: string;
       purity: string;
+      size?: string | null;
+      color?: string | null;
     }> = [];
 
     for (const item of items) {
@@ -60,18 +85,21 @@ export async function POST(req: NextRequest) {
       }
 
       const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-      calculatedSubtotal += dbProd.price * qty;
+      const unitPrice = dbProd.isClearance && dbProd.clearancePrice ? dbProd.clearancePrice : dbProd.price;
+      calculatedSubtotal += unitPrice * qty;
 
       const img = dbProd.images.split('|')[0] || '';
       validatedItems.push({
         productId: dbProd.id,
         sku: dbProd.sku,
         name: dbProd.name,
-        price: dbProd.price,
+        price: unitPrice,
         quantity: qty,
         image: img,
         metal: dbProd.metal,
         purity: dbProd.purity,
+        size: item.size || null,
+        color: item.color || null,
       });
     }
 
@@ -114,6 +142,8 @@ export async function POST(req: NextRequest) {
             image: vi.image,
             metal: vi.metal,
             purity: vi.purity,
+            size: vi.size,
+            color: vi.color,
           })),
         },
       },

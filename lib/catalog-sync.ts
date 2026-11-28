@@ -39,6 +39,11 @@ export interface CsvCatalogRow {
   image_urls: string;
   is_bestseller: boolean;
   status: string;
+  sizes?: string;
+  colors?: string;
+  groupId?: string;
+  isClearance?: boolean;
+  clearancePrice?: number;
 }
 
 export interface RowValidationError {
@@ -263,6 +268,14 @@ export function parseAndValidateCsv(csvContent: string): CsvValidationResult {
     const isBestseller = ['true', '1', 'yes'].includes(isBestsellerRaw.toLowerCase());
     const status = (getRawField(raw, 'status', 'is_active', 'product_status') || 'ACTIVE').toUpperCase();
 
+    const sizes = getRawField(raw, 'sizes', 'size', 'size_options', 'ring_sizes', 'bangle_sizes') || undefined;
+    const colors = getRawField(raw, 'colors', 'color', 'color_options', 'finishes', 'finish') || undefined;
+    const groupId = getRawField(raw, 'group_id', 'group', 'groupid', 'parent_sku') || undefined;
+    const isClearanceRaw = getRawField(raw, 'is_clearance', 'clearance', 'clearance_sale', 'sale');
+    const isClearance = ['true', '1', 'yes'].includes(isClearanceRaw.toLowerCase());
+    const clearancePriceRaw = getRawField(raw, 'clearance_price', 'discounted_price', 'sale_price');
+    const clearancePrice = clearancePriceRaw ? parseFloat(clearancePriceRaw) : undefined;
+
     if (rowErrors.length > 0) {
       errors.push({
         rowNumber: rowNum,
@@ -288,6 +301,11 @@ export function parseAndValidateCsv(csvContent: string): CsvValidationResult {
         image_urls: imageUrls,
         is_bestseller: isBestseller,
         status: ['ACTIVE', 'INACTIVE', 'DRAFT'].includes(status) ? status : 'ACTIVE',
+        sizes,
+        colors,
+        groupId,
+        isClearance,
+        clearancePrice: !isNaN(Number(clearancePrice)) ? clearancePrice : undefined,
       });
     }
   });
@@ -373,6 +391,11 @@ export async function upsertCatalogRows(
           status: row.status,
           categoryId,
           subcategory: row.subcategory,
+          sizes: row.sizes,
+          colors: row.colors,
+          groupId: row.groupId,
+          isClearance: row.isClearance ?? false,
+          clearancePrice: row.clearancePrice,
         },
         create: {
           sku: row.sku,
@@ -393,6 +416,11 @@ export async function upsertCatalogRows(
           status: row.status,
           categoryId,
           subcategory: row.subcategory,
+          sizes: row.sizes,
+          colors: row.colors,
+          groupId: row.groupId,
+          isClearance: row.isClearance ?? false,
+          clearancePrice: row.clearancePrice,
         },
       });
 

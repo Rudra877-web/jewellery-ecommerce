@@ -17,7 +17,10 @@ import {
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState({
-    ownerWhatsappNumber: '+919876543210',
+    siteName: 'Shree Fashion Jewellery',
+    siteLogo: '/images/logo.png',
+    pincodeMode: 'BLACKLIST',
+    ownerWhatsappNumber: '+916352273970',
     shiprocketEmail: '',
     shiprocketPassword: '',
     shiprocketSandbox: true,
@@ -117,7 +120,10 @@ export default function AdminSettingsPage() {
       const data = await res.json();
       if (data.settings) {
         setForm({
-          ownerWhatsappNumber: data.settings.ownerWhatsappNumber || '+919876543210',
+          siteName: data.settings.siteName || 'Shree Fashion Jewellery',
+          siteLogo: data.settings.siteLogo || '/images/logo.png',
+          pincodeMode: data.settings.pincodeMode || 'BLACKLIST',
+          ownerWhatsappNumber: data.settings.ownerWhatsappNumber || '+916352273970',
           shiprocketEmail: data.settings.shiprocketEmail || '',
           shiprocketPassword: data.settings.shiprocketPassword || '',
           shiprocketSandbox: data.settings.shiprocketSandbox ?? true,
@@ -193,6 +199,96 @@ export default function AdminSettingsPage() {
       )}
 
       <form onSubmit={handleSave} className="space-y-8">
+        {/* 0. Brand Identity & Storefront Settings */}
+        <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-5">
+          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+            <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-[#D4AF37]" />
+              Storefront Brand Identity & Logo
+            </h2>
+            <span className="text-[10px] bg-[#D4AF37]/20 text-[#9A7B1C] border border-[#D4AF37]/40 px-2.5 py-1 rounded-full font-bold">
+              Live Brand Config
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            <div className="lg:col-span-2 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-800 mb-1">
+                  Website / Store Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.siteName}
+                  onChange={(e) => setForm({ ...form, siteName: e.target.value })}
+                  placeholder="e.g. Shree Fashion Jewellery"
+                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-semibold"
+                />
+                <p className="text-[10.5px] text-stone-500 mt-1">
+                  Reflected across header, footer, SEO metadata, invoice, and WhatsApp notifications.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-800 mb-1">
+                  Website Logo Image URL / Path
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.siteLogo}
+                  onChange={(e) => setForm({ ...form, siteLogo: e.target.value })}
+                  placeholder="e.g. /images/logo.png"
+                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-mono"
+                />
+                <p className="text-[10.5px] text-stone-500 mt-1">
+                  Default: <code className="bg-stone-100 px-1 py-0.5 rounded">/images/logo.png</code> (circular gold and black emblem).
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-800 mb-1">
+                  Default Delivery Pincode Validation Mode
+                </label>
+                <select
+                  value={form.pincodeMode}
+                  onChange={(e) => setForm({ ...form, pincodeMode: e.target.value })}
+                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white font-medium"
+                >
+                  <option value="BLACKLIST">BLACKLIST (Deliver everywhere except blacklisted PIN codes)</option>
+                  <option value="WHITELIST">WHITELIST (Deliver strictly only to approved PIN codes)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Logo Preview */}
+            <div className="flex flex-col items-center justify-center p-5 rounded-2xl bg-[#FAF9F6] border border-stone-200 text-center space-y-3">
+              <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
+                Live Logo Preview
+              </span>
+              <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#D4AF37] shadow-lg bg-black flex items-center justify-center">
+                <img
+                  src={form.siteLogo || '/images/logo.png'}
+                  alt={form.siteName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/logo.png';
+                  }}
+                />
+              </div>
+              <div>
+                <span className="font-serif text-sm font-bold text-stone-900 block truncate max-w-[200px]">
+                  {form.siteName || 'Shree Fashion Jewellery'}
+                </span>
+                <span className="text-[9.5px] uppercase tracking-wider text-[#9A7B1C] font-semibold block">
+                  Anti-Tarnish Jewellery
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* 1. Owner WhatsApp Notifications */}
         <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">

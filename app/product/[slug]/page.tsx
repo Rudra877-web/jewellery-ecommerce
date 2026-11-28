@@ -106,6 +106,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
     categoryId: rawProduct.categoryId,
     category: rawProduct.category,
     subcategory: rawProduct.subcategory,
+    sizes: rawProduct.sizes || undefined,
+    colors: rawProduct.colors || undefined,
+    groupId: rawProduct.groupId || undefined,
+    isClearance: rawProduct.isClearance,
+    clearancePrice: rawProduct.clearancePrice || undefined,
     createdAt: rawProduct.createdAt.toISOString(),
   };
 
@@ -130,6 +135,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
     status: p.status as 'ACTIVE' | 'INACTIVE' | 'DRAFT',
     categoryId: p.categoryId,
     subcategory: p.subcategory,
+    sizes: p.sizes || undefined,
+    colors: p.colors || undefined,
+    groupId: p.groupId || undefined,
+    isClearance: p.isClearance,
+    clearancePrice: p.clearancePrice || undefined,
   }));
 
   const allCategories: CategoryData[] = allCategoriesRaw.map((c) => ({

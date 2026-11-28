@@ -15,6 +15,9 @@ import {
   LogOut,
   Sparkles,
   Loader2,
+  ShieldAlert,
+  Calendar,
+  Wand2,
 } from 'lucide-react';
 
 export default function AdminLayout({
@@ -70,11 +73,14 @@ export default function AdminLayout({
   const navLinks = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Catalog & Products', href: '/admin/products', icon: Gem },
+    { label: 'Pincode Blacklist', href: '/admin/pincodes', icon: ShieldAlert },
+    { label: 'Festival Promotions', href: '/admin/promotions', icon: Calendar },
+    { label: 'AI Product Studio', href: '/admin/ai-studio', icon: Wand2 },
     { label: 'CSV Bulk Import', href: '/admin/import', icon: FileSpreadsheet },
     { label: 'Google Sheet Sync', href: '/admin/sync', icon: RefreshCw },
     { label: 'Hero Slider Banners', href: '/admin/slider', icon: Sliders },
     { label: 'Orders & Shipments', href: '/admin/orders', icon: ShoppingBag },
-    { label: 'Integration Settings', href: '/admin/settings', icon: Settings },
+    { label: 'Brand & Integration', href: '/admin/settings', icon: Settings },
   ];
 
   return (
@@ -83,15 +89,26 @@ export default function AdminLayout({
       <aside className="w-full md:w-64 bg-stone-950 text-stone-300 flex-shrink-0 flex flex-col justify-between border-r border-[#D4AF37]/20">
         <div>
           {/* Brand header */}
-          <div className="p-6 border-b border-stone-800/80">
-            <Link href="/admin" className="flex flex-col">
-              <span className="font-serif text-xl font-bold tracking-widest text-white uppercase flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-                Jewellery Mate
-              </span>
-              <span className="text-[9px] tracking-[0.25em] uppercase text-[#D4AF37] font-semibold">
-                Admin Management Console
-              </span>
+          <div className="p-5 border-b border-stone-800/80">
+            <Link href="/admin" className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-[#D4AF37] bg-black flex-shrink-0">
+                <img
+                  src="/images/logo.png"
+                  alt="Shree Fashion Jewellery"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/logo.png';
+                  }}
+                />
+              </div>
+              <div className="flex flex-col truncate">
+                <span className="font-serif text-sm font-bold tracking-wider text-white uppercase truncate">
+                  Shree Fashion
+                </span>
+                <span className="text-[8.5px] tracking-[0.2em] uppercase text-[#D4AF37] font-semibold truncate">
+                  Management Console
+                </span>
+              </div>
             </Link>
           </div>
 

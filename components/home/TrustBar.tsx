@@ -6,23 +6,23 @@ import { ShieldCheck, Gem, Truck, RotateCcw } from 'lucide-react';
 const TRUST_ITEMS = [
   {
     icon: ShieldCheck,
-    title: '100% BIS Hallmarked',
-    subtitle: 'Govt. certified 22K & 18K pure gold guarantee',
+    title: '100% Anti-Tarnish',
+    subtitle: '18K Micro Gold PVD Plated, waterproof and non-fading guarantee',
   },
   {
     icon: Gem,
-    title: 'Certified Solitaires',
-    subtitle: 'IGI & GIA certified conflict-free diamonds',
+    title: 'AAA+ Zirconia & Polki',
+    subtitle: 'Handcrafted with flawless sparkling stones and lifetime finish',
   },
   {
     icon: Truck,
-    title: 'Insured Armoured Transit',
-    subtitle: 'Free tamper-proof Blue Dart delivery across India',
+    title: 'Express Pan-India Transit',
+    subtitle: 'Free tamper-proof Blue Dart delivery across India with live tracking',
   },
   {
     icon: RotateCcw,
-    title: '15-Day Easy Returns',
-    subtitle: '100% money back & lifetime exchange guarantee',
+    title: 'Hypoallergenic & Safe',
+    subtitle: '100% nickel, lead & cadmium free for everyday sensitive skin comfort',
   },
 ];
 

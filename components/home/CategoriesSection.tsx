@@ -23,7 +23,7 @@ export default function CategoriesSection({ categories }: CategoriesSectionProps
           </h2>
           <div className="w-12 sm:w-16 h-0.5 bg-[#D4AF37] mx-auto rounded-full mt-1.5" />
           <p className="text-xs sm:text-sm text-stone-600 font-light pt-1">
-            Explore masterpieces crafted in pure 22K Gold, uncut Polki diamonds, and certified solitaires.
+            Explore waterproof, anti-tarnish fashion jewellery crafted with 18K micro gold PVD plating and sparkling AAA+ stones.
           </p>
         </div>
 

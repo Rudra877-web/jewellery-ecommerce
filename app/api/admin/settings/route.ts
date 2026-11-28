@@ -10,13 +10,15 @@ export async function GET() {
 
     const isAdmin = await checkAdminSession();
 
-    // If client is not an authenticated admin, return ONLY public safe settings (used by WhatsAppFloatingWidget)
+    // If client is not an authenticated admin, return ONLY public safe settings (used by WhatsAppFloatingWidget & Header)
     if (!isAdmin) {
       return NextResponse.json({
         success: true,
         settings: {
           ownerWhatsappNumber:
             settings?.ownerWhatsappNumber || process.env.OWNER_WHATSAPP_NUMBER || '+916352273970',
+          siteName: settings?.siteName || 'Shree Fashion Jewellery',
+          siteLogo: settings?.siteLogo || '/images/logo.png',
         },
       });
     }
@@ -24,6 +26,9 @@ export async function GET() {
     // For authenticated admins: mask all sensitive secrets so raw tokens are NEVER exposed in JSON
     const safeSettings = {
       ...settings,
+      siteName: settings?.siteName || 'Shree Fashion Jewellery',
+      siteLogo: settings?.siteLogo || '/images/logo.png',
+      pincodeMode: settings?.pincodeMode || 'BLACKLIST',
       whatsappToken: settings?.whatsappToken
         ? '••••••••' + settings.whatsappToken.slice(-4)
         : process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_TOKEN
@@ -65,6 +70,9 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const {
+      siteName,
+      siteLogo,
+      pincodeMode,
       ownerWhatsappNumber,
       shiprocketEmail,
       shiprocketPassword,
@@ -102,6 +110,9 @@ export async function POST(req: NextRequest) {
     const updated = await prisma.adminSettings.upsert({
       where: { id: 'default' },
       update: {
+        siteName: siteName?.trim() || 'Shree Fashion Jewellery',
+        siteLogo: siteLogo?.trim() || '/images/logo.png',
+        pincodeMode: pincodeMode || 'BLACKLIST',
         ownerWhatsappNumber: ownerWhatsappNumber?.trim() || '+916352273970',
         shiprocketEmail: shiprocketEmail?.trim() || '',
         shiprocketPassword: resolvedShiprocketPassword,
@@ -114,6 +125,9 @@ export async function POST(req: NextRequest) {
       },
       create: {
         id: 'default',
+        siteName: siteName?.trim() || 'Shree Fashion Jewellery',
+        siteLogo: siteLogo?.trim() || '/images/logo.png',
+        pincodeMode: pincodeMode || 'BLACKLIST',
         ownerWhatsappNumber: ownerWhatsappNumber?.trim() || '+916352273970',
         shiprocketEmail: shiprocketEmail?.trim() || '',
         shiprocketPassword: resolvedShiprocketPassword,

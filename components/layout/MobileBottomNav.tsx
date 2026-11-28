@@ -152,7 +152,7 @@ export default function MobileBottomNav() {
           <div className="bg-white p-4 shadow-xl border-b border-stone-200">
             <div className="flex items-center justify-between pb-3">
               <span className="text-xs uppercase tracking-widest font-bold text-[#9A7B1C]">
-                Search Fine Jewellery
+                Search Anti-Tarnish Jewellery
               </span>
               <button
                 type="button"
@@ -169,7 +169,7 @@ export default function MobileBottomNav() {
               <input
                 type="text"
                 autoFocus
-                placeholder="Search rings, temple necklaces, solitaires..."
+                placeholder="Search anti-tarnish rings, cz necklaces, solitaires..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full text-sm py-3 pl-10 pr-12 rounded-xl border border-[#D4AF37] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30 bg-stone-50"
@@ -189,15 +189,31 @@ export default function MobileBottomNav() {
                 Popular Searches:
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {['22K Gold', 'Solitaire Rings', 'Temple Haaram', 'Polki Choker', 'Bridal Kada', 'Jhumkas'].map((tag) => (
+                {[
+                  'Anti-Tarnish',
+                  'Waterproof Kadas',
+                  'CZ Solitaire Rings',
+                  'Temple Haarams',
+                  'Polki Choker',
+                  'Rose Gold',
+                  'Clearance Sale',
+                ].map((tag) => (
                   <button
                     key={tag}
                     type="button"
                     onClick={() => {
                       setSearchModalOpen(false);
-                      window.location.href = `/category/all?search=${encodeURIComponent(tag)}`;
+                      if (tag === 'Clearance Sale') {
+                        window.location.href = '/clearance';
+                      } else {
+                        window.location.href = `/category/all?search=${encodeURIComponent(tag)}`;
+                      }
                     }}
-                    className="text-xs px-2.5 py-1 rounded-full bg-stone-100 hover:bg-[#FAF8F5] hover:border-[#D4AF37] border border-stone-200 text-stone-700 transition-colors active:scale-95"
+                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors active:scale-95 ${
+                      tag === 'Clearance Sale'
+                        ? 'bg-red-50 text-red-600 border-red-200 font-bold'
+                        : 'bg-stone-100 hover:bg-[#FAF8F5] hover:border-[#D4AF37] border-stone-200 text-stone-700'
+                    }`}
                   >
                     {tag}
                   </button>

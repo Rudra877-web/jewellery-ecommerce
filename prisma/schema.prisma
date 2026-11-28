@@ -43,6 +43,11 @@ model Product {
   categoryId   String
   category     Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   subcategory  String?
+  sizes        String?     // Comma-separated sizes e.g. "Free Size,12,14,16,18" or "2.4,2.6,2.8"
+  colors       String?     // Comma-separated color options e.g. "18K Gold,Rose Gold,Silver Rhodium"
+  groupId      String?     // Group ID to link variant products together
+  isClearance  Boolean     @default(false)
+  clearancePrice Float?
   orderItems   OrderItem[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -52,6 +57,8 @@ model Product {
   @@index([slug])
   @@index([status])
   @@index([isBestseller])
+  @@index([isClearance])
+  @@index([groupId])
   @@index([unitsSold])
 }
 
@@ -147,6 +154,8 @@ model OrderItem {
   image     String?
   metal     String?
   purity    String?
+  size      String?
+  color     String?
 
   @@index([orderId])
   @@index([productId])
@@ -174,8 +183,50 @@ model SyncLog {
   createdAt    DateTime @default(now())
 }
 
+model PincodeRule {
+  id        String   @id @default(cuid())
+  pincode   String   @unique
+  city      String?
+  state     String?
+  type      String   @default("BLACKLIST") // BLACKLIST, WHITELIST
+  reason    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pincode])
+  @@index([type])
+  @@index([isActive])
+}
+
+model Promotion {
+  id              String    @id @default(cuid())
+  title           String
+  description     String?
+  code            String?   // e.g. FESTIVE30
+  discountPercent Float?    @default(0)
+  bannerText      String?
+  targetType      String    @default("ALL") // ALL, CATEGORY, PRODUCT, FESTIVAL
+  targetId        String?
+  festivalName    String?   // Diwali, Karwa Chauth, Raksha Bandhan, etc.
+  startDate       DateTime
+  endDate         DateTime
+  isActive        Boolean   @default(true)
+  channel         String    @default("ALL") // WHATSAPP, SMS, WEB, ALL
+  productLink     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([startDate])
+  @@index([endDate])
+  @@index([isActive])
+}
+
 model AdminSettings {
   id                  String   @id @default("default")
+  siteName            String   @default("Shree Fashion Jewellery")
+  siteLogo            String   @default("/images/logo.png")
+  pincodeMode         String   @default("BLACKLIST") // BLACKLIST, WHITELIST
   ownerWhatsappNumber String   @default("+919876543210")
   shiprocketEmail     String   @default("")
   shiprocketPassword  String   @default("")
