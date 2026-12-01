@@ -24,35 +24,56 @@ export default async function AdminDashboardPage() {
     redirect('/admin/login');
   }
 
-  // Aggregate Metrics
-  const [
-    totalProducts,
-    activeProducts,
-    totalOrders,
-    ordersAggregation,
-    recentOrders,
-    syncConfig,
-    recentLogs,
-  ] = await Promise.all([
-    prisma.product.count(),
-    prisma.product.count({ where: { status: 'ACTIVE' } }),
-    prisma.order.count(),
-    prisma.order.aggregate({
-      _sum: { totalAmount: true },
-    }),
-    prisma.order.findMany({
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-      include: { items: true },
-    }),
-    prisma.syncConfig.findUnique({ where: { id: 'default' } }),
-    prisma.syncLog.findMany({
-      take: 3,
-      orderBy: { createdAt: 'desc' },
-    }),
-  ]);
+  // Aggregate Metrics with resilient DB error handling
+  let totalProducts = 0;
+  let activeProducts = 0;
+  let totalOrders = 0;
+  let totalRevenue = 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let recentOrders: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let syncConfig: any = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let recentLogs: any[] = [];
 
-  const totalRevenue = ordersAggregation._sum.totalAmount || 0;
+  try {
+    const [
+      tProd,
+      aProd,
+      tOrd,
+      ordersAggregation,
+      rOrders,
+      sConfig,
+      rLogs,
+    ] = await Promise.all([
+      prisma.product.count(),
+      prisma.product.count({ where: { status: 'ACTIVE' } }),
+      prisma.order.count(),
+      prisma.order.aggregate({
+        _sum: { totalAmount: true },
+      }),
+      prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: { items: true },
+      }),
+      prisma.syncConfig.findUnique({ where: { id: 'default' } }),
+      prisma.syncLog.findMany({
+        take: 3,
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    totalProducts = tProd;
+    activeProducts = aProd;
+    totalOrders = tOrd;
+    totalRevenue = ordersAggregation._sum.totalAmount || 0;
+    recentOrders = rOrders;
+    syncConfig = sConfig;
+    recentLogs = rLogs;
+  } catch (err) {
+    console.error('[AdminDashboardPage] Failed to load telemetry metrics:', err);
+  }
 
   return (
     <div className="space-y-8">

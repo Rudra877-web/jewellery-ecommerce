@@ -20,7 +20,7 @@ export const useBrandStore = create<BrandState>((set, get) => ({
   fetchBrand: async () => {
     if (get().loaded) return;
     try {
-      const res = await fetch('/api/admin/settings', { cache: 'no-store' });
+      const res = await fetch('/api/brand', { cache: 'no-store' });
       const data = await res.json();
       if (data?.settings) {
         set({
