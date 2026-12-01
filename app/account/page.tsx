@@ -254,7 +254,7 @@ export default function AccountPage() {
                       No orders yet
                     </h3>
                     <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                      You haven’t placed any jewellery orders yet. Discover our latest arrivals in 22K Hallmarked Gold and Solitaires.
+                      You haven’t placed any jewellery orders yet. Discover our latest arrivals in Anti-Tarnish & Waterproof 18K PVD Fashion Jewellery.
                     </p>
                     <Link
                       href="/"

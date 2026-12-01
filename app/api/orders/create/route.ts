@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { createShiprocketOrder } from '@/lib/shiprocket';
 import { sendOwnerOrderWhatsAppNotification } from '@/lib/whatsapp';
 import { getCustomerSession } from '@/lib/customer-auth';
+import { validatePromoDiscount, checkPincodeBlockStatus } from '@/lib/order-pricing';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
       state,
       paymentMethod,
       saveAddressToProfile,
+      promoCode,
       items,
     } = body;
 
@@ -35,24 +37,10 @@ export async function POST(req: NextRequest) {
 
     // 1b. Server-side Pincode Blacklist Check
     const cleanPin = pincode.trim().replace(/\D/g, '');
-    let pincodeRule = null;
-    let settings = null;
-    try {
-      pincodeRule = await prisma.pincodeRule.findUnique({ where: { pincode: cleanPin } });
-      settings = await prisma.adminSettings.findUnique({ where: { id: 'default' } });
-    } catch (e) {
-      console.warn('[Order Creation]: Error checking pincode rule:', e);
-    }
-
-    const mode = settings?.pincodeMode || 'BLACKLIST';
-    if (mode === 'BLACKLIST' && pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
+    const pinBlock = await checkPincodeBlockStatus(cleanPin);
+    if (pinBlock.blocked) {
       return NextResponse.json({
-        error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pincodeRule.reason || 'Restricted delivery zone'}). Please choose an alternate address.`
-      }, { status: 400 });
-    }
-    if (mode === 'WHITELIST' && (!pincodeRule || pincodeRule.type !== 'ALLOWED' || !pincodeRule.isActive)) {
-      return NextResponse.json({
-        error: `Delivery is currently unserviceable to PIN code ${cleanPin}.`
+        error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}). Please choose an alternate address.`
       }, { status: 400 });
     }
 
@@ -104,7 +92,9 @@ export async function POST(req: NextRequest) {
     }
 
     const shippingFee = 0; // Complimentary insured transit
-    const totalAmount = calculatedSubtotal + shippingFee;
+    const promoResult = await validatePromoDiscount(promoCode, calculatedSubtotal);
+    const discountAmount = promoResult.discountAmount;
+    const totalAmount = Math.max(0, calculatedSubtotal + shippingFee - discountAmount);
 
     // 3. Generate unique order number (e.g. JM-2026-10492)
     const randomDigits = Math.floor(10000 + Math.random() * 90000);
@@ -120,14 +110,14 @@ export async function POST(req: NextRequest) {
         userId: resolvedUserId,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
-        customerEmail: (customerEmail || `${customerPhone.trim()}@jewellerymate.com`).trim(),
+        customerEmail: (customerEmail || `${customerPhone.trim()}@shreefashionjewellery.com`).trim(),
         shippingAddress: shippingAddress.trim(),
         pincode: pincode.trim(),
         city: city.trim(),
         state: state.trim(),
         subtotal: calculatedSubtotal,
         shippingFee,
-        discount: 0,
+        discount: discountAmount,
         totalAmount,
         paymentMethod: isCod ? 'COD' : 'RAZORPAY',
         paymentStatus,

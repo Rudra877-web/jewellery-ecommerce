@@ -13,7 +13,9 @@ import {
   Loader2,
   ExternalLink,
   Info,
+  Upload,
 } from 'lucide-react';
+import { useBrandStore } from '@/lib/brand-store';
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState({
@@ -156,7 +158,12 @@ export default function AdminSettingsPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setMessage('API integration settings saved successfully.');
+        useBrandStore.getState().setBrand({
+          siteName: form.siteName,
+          siteLogo: form.siteLogo,
+          ownerWhatsappNumber: form.ownerWhatsappNumber,
+        });
+        setMessage('Brand identity & API integration settings saved successfully.');
       } else {
         setError(data.error || 'Failed to save settings');
       }
@@ -165,6 +172,34 @@ export default function AdminSettingsPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const size = 256;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          const dataUri = canvas.toDataURL('image/png', 0.9);
+          setForm((prev) => ({ ...prev, siteLogo: dataUri }));
+        }
+      };
+      img.src = ev.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -232,18 +267,37 @@ export default function AdminSettingsPage() {
 
               <div>
                 <label className="block text-xs font-bold text-stone-800 mb-1">
-                  Website Logo Image URL / Path
+                  Website Logo Image (Upload File or Paste URL)
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={form.siteLogo}
-                  onChange={(e) => setForm({ ...form, siteLogo: e.target.value })}
-                  placeholder="e.g. /images/logo.png"
-                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-mono"
-                />
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={form.siteLogo}
+                    onChange={(e) => setForm({ ...form, siteLogo: e.target.value })}
+                    placeholder="e.g. /images/logo.png"
+                    className="flex-1 text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-mono"
+                  />
+                  <label className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-stone-900 hover:bg-[#9A7B1C] text-white text-xs font-semibold cursor-pointer transition-colors flex-shrink-0">
+                    <Upload className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <span>Upload Logo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLogoFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, siteLogo: '/images/logo.png' })}
+                    className="px-3 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs font-medium text-stone-600 flex-shrink-0"
+                  >
+                    Reset Default
+                  </button>
+                </div>
                 <p className="text-[10.5px] text-stone-500 mt-1">
-                  Default: <code className="bg-stone-100 px-1 py-0.5 rounded">/images/logo.png</code> (circular gold and black emblem).
+                  Upload any square/circular logo image (auto-optimized to 256×256 PNG) or enter a hosted URL. Default: <code className="bg-stone-100 px-1 py-0.5 rounded">/images/logo.png</code>.
                 </p>
               </div>
 

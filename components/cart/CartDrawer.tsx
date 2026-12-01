@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -110,7 +111,7 @@ export default function CartDrawer() {
                         {item.name}
                       </Link>
                       <button
-                        onClick={() => removeItem(item.sku)}
+                        onClick={() => removeItem(item.sku, item.size, item.color)}
                         className="text-stone-400 hover:text-rose-600 p-1 transition-colors ml-1 flex-shrink-0 active:scale-90"
                         title="Remove item"
                       >
@@ -139,7 +140,7 @@ export default function CartDrawer() {
                       {/* Quantity Controls */}
                       <div className="flex items-center border border-stone-200 rounded-lg bg-stone-50">
                         <button
-                          onClick={() => updateQuantity(item.sku, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.sku, item.quantity - 1, item.size, item.color)}
                           className="px-2 py-1 text-stone-600 hover:text-stone-900 hover:bg-stone-200 transition-colors active:scale-90"
                           aria-label="Decrease quantity"
                         >
@@ -149,7 +150,7 @@ export default function CartDrawer() {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.sku, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.sku, item.quantity + 1, item.size, item.color)}
                           disabled={item.quantity >= item.stock}
                           className="px-2 py-1 text-stone-600 hover:text-stone-900 hover:bg-stone-200 disabled:opacity-30 transition-colors active:scale-90"
                           aria-label="Increase quantity"

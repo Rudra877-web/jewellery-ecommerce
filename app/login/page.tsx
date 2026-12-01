@@ -132,7 +132,7 @@ function LoginForm() {
       <div className="text-center mb-8">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-[#9A7B1C] bg-[#FAF8F5] px-3.5 py-1.5 rounded-full border border-[#D4AF37]/30 mb-3">
           <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-          Jewellery Mate Concierge
+          Shree Fashion Jewellery Concierge
         </span>
         <h1 className="font-serif text-3xl font-semibold text-stone-900 tracking-tight">
           {tab === 'LOGIN' ? 'Sign In to Your Account' : 'Create an Account'}

@@ -103,7 +103,7 @@ function TrackOrderContent() {
             Track Your Jewellery Transit
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
-            Enter your Jewellery Mate Order ID (e.g. JM-2026-XXXX) or Blue Dart AWB number below.
+            Enter your Shree Fashion Jewellery Order ID (e.g. JM-2026-XXXX) or Blue Dart AWB number below.
           </p>
         </div>
 

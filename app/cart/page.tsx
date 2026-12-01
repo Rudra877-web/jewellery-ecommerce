@@ -45,7 +45,7 @@ export default function CartPage() {
             </div>
             <h2 className="font-serif text-2xl font-semibold text-stone-900">Your bag is empty</h2>
             <p className="text-xs text-stone-500">
-              Discover fine 22K Gold, Polki diamonds, and certified solitaires handcrafted to perfection.
+              Discover Anti-Tarnish, Waterproof 18K Gold Plated & AAA+ Zirconia fashion jewellery crafted to last.
             </p>
             <div className="pt-2">
               <Link
@@ -60,8 +60,8 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             {/* Cart Items List (8 cols) */}
             <div className="lg:col-span-8 bg-white rounded-2xl border border-stone-200 shadow-sm p-6 divide-y divide-stone-100">
-              {items.map((item) => (
-                <div key={item.sku} className="py-5 flex flex-col sm:flex-row gap-5 first:pt-0 last:pb-0">
+              {items.map((item, idx) => (
+                <div key={`${item.sku}-${item.size || ''}-${item.color || ''}-${idx}`} className="py-5 flex flex-col sm:flex-row gap-5 first:pt-0 last:pb-0">
                   <img
                     src={item.image || FALLBACK_JEWELLERY_IMAGE}
                     alt={item.name}
@@ -78,19 +78,28 @@ export default function CartPage() {
                           {item.name}
                         </Link>
                         <button
-                          onClick={() => removeItem(item.sku)}
+                          onClick={() => removeItem(item.sku, item.size, item.color)}
                           className="text-stone-400 hover:text-rose-600 p-1 transition-colors"
                           title="Remove item"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-                      <div className="text-xs text-stone-500 mt-1 flex items-center gap-3">
-                        <span className="bg-stone-100 px-2 py-0.5 rounded text-stone-700 font-medium">
-                          {item.purity} {item.metal}
+                      <div className="text-xs text-stone-500 mt-1 flex flex-wrap items-center gap-2">
+                        {item.size && (
+                          <span className="bg-[#FAF8F5] border border-[#D4AF37]/40 px-2 py-0.5 rounded text-[#9A7B1C] font-semibold">
+                            Size: {item.size}
+                          </span>
+                        )}
+                        {item.color && (
+                          <span className="bg-stone-100 border border-stone-200 px-2 py-0.5 rounded text-stone-700 font-medium">
+                            {item.color}
+                          </span>
+                        )}
+                        <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-medium">
+                          Anti-Tarnish
                         </span>
                         <span>SKU: {item.sku}</span>
-                        <span>Weight: {item.weightGrams}g</span>
                       </div>
                     </div>
 
@@ -98,14 +107,14 @@ export default function CartPage() {
                       {/* Quantity Controls */}
                       <div className="flex items-center border border-stone-300 rounded-lg bg-stone-50">
                         <button
-                          onClick={() => updateQuantity(item.sku, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.sku, item.quantity - 1, item.size, item.color)}
                           className="px-3 py-1 text-stone-600 hover:text-stone-900 transition-colors"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="px-3 py-1 text-xs font-bold text-stone-800">{item.quantity}</span>
                         <button
-                          onClick={() => updateQuantity(item.sku, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.sku, item.quantity + 1, item.size, item.color)}
                           disabled={item.quantity >= item.stock}
                           className="px-3 py-1 text-stone-600 hover:text-stone-900 disabled:opacity-30 transition-colors"
                         >
@@ -168,7 +177,7 @@ export default function CartPage() {
               <div className="space-y-2 pt-2 border-t border-stone-100 text-[11px] text-stone-500">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
-                  <span>100% BIS Hallmarked Pure Gold</span>
+                  <span>100% Anti-Tarnish & Waterproof Certified</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />

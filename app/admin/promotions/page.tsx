@@ -140,12 +140,18 @@ export default function AdminPromotionsPage() {
 
   // Auto-Suggest Promotion for a Festival
   const handleAutoSuggest = (fest: IndianFestival) => {
-    const festDate = new Date(currentYear, fest.month - 1, fest.day);
+    const festDate = new Date(currentYear, fest.month - 1, fest.day, 23, 59);
     const preFestDate = new Date(festDate);
     preFestDate.setDate(preFestDate.getDate() - 15);
+    preFestDate.setHours(9, 0, 0, 0);
 
-    const startStr = preFestDate.toISOString().slice(0, 10);
-    const endStr = festDate.toISOString().slice(0, 10);
+    const toLocalDateTime = (d: Date) => {
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    const startStr = toLocalDateTime(preFestDate);
+    const endStr = toLocalDateTime(festDate);
 
     const cleanCode = fest.name.split(' ')[0].toUpperCase().replace(/\W/g, '') + fest.defaultDiscount;
 
@@ -155,11 +161,12 @@ export default function AdminPromotionsPage() {
     setDiscountPercent(String(fest.defaultDiscount));
     setStartDate(startStr);
     setEndDate(endStr);
+    setChannel('ALL');
     setDescription(
       `Special ${fest.defaultDiscount}% festive discount celebrating ${fest.name}. 100% Anti-Tarnish & Waterproof jewellery with complimentary insured delivery across India.`
     );
 
-    setMessage(`Auto-suggested festive campaign generated for ${fest.name}! (15 days pre-festival window set).`);
+    setMessage(`Auto-suggested festive campaign generated for ${fest.name}! (15 days pre-festival window set with start & end time).`);
     setTimeout(() => setMessage(''), 5000);
   };
 
@@ -250,6 +257,11 @@ Order on WhatsApp: +91 63522 73970`;
   const openWhatsAppBroadcast = () => {
     const encoded = encodeURIComponent(broadcastText);
     window.open(`https://wa.me/?text=${encoded}`, '_blank');
+  };
+
+  const openSmsBroadcast = () => {
+    const plainSms = broadcastText.replace(/\*/g, '');
+    window.location.href = `sms:?body=${encodeURIComponent(plainSms)}`;
   };
 
   // Calendar calculations
@@ -525,13 +537,13 @@ Order on WhatsApp: +91 63522 73970`;
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Start Date *
+                  Schedule Start Date & Time *
                 </label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   required
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
@@ -541,16 +553,31 @@ Order on WhatsApp: +91 63522 73970`;
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  End Date *
+                  Schedule End Date & Time *
                 </label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   required
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
+                Broadcast Channel
+              </label>
+              <select
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+                className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white"
+              >
+                <option value="ALL">WhatsApp + SMS + Storefront Banner</option>
+                <option value="WHATSAPP">WhatsApp Broadcast Only</option>
+                <option value="SMS">SMS Broadcast Only</option>
+              </select>
             </div>
 
             {/* Target Product Selection */}
@@ -663,14 +690,23 @@ Order on WhatsApp: +91 63522 73970`;
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <button
               type="button"
               onClick={openWhatsAppBroadcast}
               className="py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow transition-all active:scale-95"
             >
               <Share2 className="w-4 h-4" />
-              <span>Share to WhatsApp</span>
+              <span>Send WhatsApp</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openSmsBroadcast}
+              className="py-3 px-4 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow transition-all active:scale-95"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>Send SMS</span>
             </button>
 
             <button
@@ -679,7 +715,7 @@ Order on WhatsApp: +91 63522 73970`;
               className="py-3 px-4 bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs rounded-xl flex items-center justify-center gap-2 border border-stone-700 transition-all active:scale-95"
             >
               <Copy className="w-4 h-4 text-[#D4AF37]" />
-              <span>{copied ? 'Copied to Clipboard!' : 'Copy Broadcast Text'}</span>
+              <span>{copied ? 'Copied!' : 'Copy Text'}</span>
             </button>
           </div>
         </div>
@@ -734,8 +770,8 @@ Order on WhatsApp: +91 63522 73970`;
                       <div className="flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-stone-400" />
                         <span>
-                          {new Date(p.startDate).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })} —{' '}
-                          {new Date(p.endDate).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {new Date(p.startDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} —{' '}
+                          {new Date(p.endDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
                     </td>

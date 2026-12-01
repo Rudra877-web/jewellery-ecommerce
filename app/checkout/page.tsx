@@ -60,6 +60,12 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  // Promo Coupon State
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPercent: number; title: string } | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState('');
+
   // Online Payment Gateway Modal state
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentSessionData, setPaymentSessionData] = useState<{
@@ -128,7 +134,36 @@ export default function CheckoutPage() {
 
   const subtotal = getSubtotal();
   const savings = getSavings();
-  const total = subtotal;
+  const promoDiscount = appliedPromo ? Math.round((subtotal * appliedPromo.discountPercent) / 100) : 0;
+  const total = Math.max(0, subtotal - promoDiscount);
+
+  const handleApplyCoupon = async () => {
+    const clean = couponInput.trim().toUpperCase();
+    if (!clean) return;
+    setPromoLoading(true);
+    setPromoError('');
+    try {
+      const res = await fetch('/api/promotions/active', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: clean }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAppliedPromo({
+          code: data.code,
+          discountPercent: data.discountPercent,
+          title: data.title,
+        });
+      } else {
+        setPromoError(data.error || 'Invalid or expired coupon code.');
+      }
+    } catch {
+      setPromoError('Could not validate coupon code.');
+    } finally {
+      setPromoLoading(false);
+    }
+  };
 
   // Handle Form Submission
   const handleSubmit = async (e: React.FormEvent) => {
@@ -160,6 +195,7 @@ export default function CheckoutPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...form,
+            promoCode: appliedPromo?.code || null,
             userId: user?.id || null,
             items: items.map((i) => ({
               sku: i.sku,
@@ -191,6 +227,7 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          promoCode: appliedPromo?.code || null,
           items: items.map((i) => ({
             sku: i.sku,
             quantity: i.quantity,
@@ -237,6 +274,7 @@ export default function CheckoutPage() {
                   razorpayPaymentId: response.razorpay_payment_id,
                   razorpaySignature: response.razorpay_signature,
                   orderNumber,
+                  promoCode: appliedPromo?.code || null,
                   userId: user?.id || null,
                   ...form,
                   items: items.map((i) => ({
@@ -298,9 +336,15 @@ export default function CheckoutPage() {
         razorpayPaymentId: paymentId,
         razorpaySignature: signature || 'simulated_signature_valid',
         orderNumber: paymentSessionData.orderNumber,
+        promoCode: appliedPromo?.code || null,
         userId: user?.id || null,
         ...form,
-        items: items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
+        items: items.map((i) => ({
+          sku: i.sku,
+          quantity: i.quantity,
+          size: i.size || null,
+          color: i.color || null,
+        })),
       }),
     });
 
@@ -325,7 +369,7 @@ export default function CheckoutPage() {
           </div>
           <h1 className="font-serif text-3xl font-semibold text-stone-900">Your bag is empty</h1>
           <p className="text-xs text-stone-500 max-w-sm mx-auto">
-            Explore our handcrafted collections of 22K Gold, uncut Polki, and certified solitaires.
+            Explore our handcrafted collections of Anti-Tarnish & Waterproof 18K Gold Plated fashion jewellery and sparkling solitaires.
           </p>
           <div className="pt-2">
             <Link
@@ -694,6 +738,50 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
+              {/* Promo Coupon Box */}
+              <div className="border-t border-stone-200 pt-4 space-y-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-600">
+                  Festive / Promo Coupon Code
+                </label>
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                    <div>
+                      <span className="font-mono font-bold text-emerald-900">{appliedPromo.code}</span>
+                      <span className="ml-1.5 text-[11px]">({appliedPromo.discountPercent}% OFF applied)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null);
+                        setCouponInput('');
+                      }}
+                      className="text-rose-600 hover:underline font-semibold text-[11px]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g. CLEARANCE50 or DIWALI30"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      className="flex-1 text-xs py-2 px-3 rounded-lg border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-mono uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      disabled={promoLoading || !couponInput.trim()}
+                      className="px-4 py-2 bg-stone-900 hover:bg-[#9A7B1C] text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-40"
+                    >
+                      {promoLoading ? '...' : 'Apply'}
+                    </button>
+                  </div>
+                )}
+                {promoError && <p className="text-[11px] text-rose-600">{promoError}</p>}
+              </div>
+
               {/* Price Breakdown */}
               <div className="border-t border-stone-200 pt-4 space-y-2 text-xs">
                 <div className="flex justify-between text-stone-600">
@@ -708,8 +796,15 @@ export default function CheckoutPage() {
 
                 {savings > 0 && (
                   <div className="flex justify-between text-emerald-700 font-medium">
-                    <span>Discount Savings</span>
+                    <span>MRP Savings</span>
                     <span>-₹{savings.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+
+                {promoDiscount > 0 && appliedPromo && (
+                  <div className="flex justify-between text-emerald-700 font-bold">
+                    <span>Promo ({appliedPromo.code} - {appliedPromo.discountPercent}%)</span>
+                    <span>-₹{promoDiscount.toLocaleString('en-IN')}</span>
                   </div>
                 )}
 

@@ -138,7 +138,7 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
               </div>
 
               <p className="text-xs text-stone-600 leading-relaxed">
-                Connect directly with our boutique concierge on WhatsApp for order confirmation, BIS Hallmark certification copy, or custom sizing requests.
+                Connect directly with our concierge on WhatsApp for order confirmation, Anti-Tarnish care guide, invoice copy, or custom sizing requests.
               </p>
 
               <div className="p-3 bg-stone-50 rounded-lg text-[11px] text-stone-600 space-y-1 border border-stone-100">

@@ -44,7 +44,7 @@ export default function AdminLoginPage() {
             <Lock className="w-6 h-6" />
           </div>
           <span className="text-[10px] tracking-[0.3em] uppercase text-[#D4AF37] font-semibold block">
-            Jewellery Mate
+            Shree Fashion Jewellery
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white">
             Admin Portal Access

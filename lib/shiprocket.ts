@@ -264,7 +264,7 @@ export async function createShiprocketOrder(
       const cleanState = (order.state || 'State').trim();
       const cleanPincode = (order.pincode || '110001').trim();
       const cleanPhone = (order.customerPhone || '9876543210').replace(/\D/g, '').slice(-10);
-      const cleanEmail = (order.customerEmail || 'customer@jewellerymate.com').trim();
+      const cleanEmail = (order.customerEmail || 'customer@shreefashionjewellery.com').trim();
 
       const payload = {
         order_id: order.orderNumber,

@@ -2,28 +2,23 @@
 
 import React, { useState, useEffect } from 'react';
 import { MessageSquare, Sparkles } from 'lucide-react';
+import { useBrandStore } from '@/lib/brand-store';
 
 export default function WhatsAppFloatingWidget() {
-  const [phoneNumber, setPhoneNumber] = useState('6352273970');
+  const { siteName, ownerWhatsappNumber, fetchBrand } = useBrandStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    fetch('/api/admin/settings')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.settings?.ownerWhatsappNumber) {
-          setPhoneNumber(data.settings.ownerWhatsappNumber.replace(/\D/g, ''));
-        }
-      })
-      .catch(() => {});
-  }, []);
+    fetchBrand();
+  }, [fetchBrand]);
 
   if (!mounted) return null;
 
+  const phoneNumber = (ownerWhatsappNumber || '6352273970').replace(/\D/g, '');
   const cleanPhone = phoneNumber.length === 10 ? `91${phoneNumber}` : phoneNumber;
   const message = encodeURIComponent(
-    'Namaste Jewellery Mate! ✨ I am browsing your handcrafted fine jewellery collections and would love concierge assistance with designs and certification.'
+    `Namaste ${siteName}! ✨ I am browsing your Anti-Tarnish & Waterproof fashion jewellery collections and would love concierge assistance with sizes, colors, and designs.`
   );
   const waUrl = `https://wa.me/${cleanPhone}?text=${message}`;
 

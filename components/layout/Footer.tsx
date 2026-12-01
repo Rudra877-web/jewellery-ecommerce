@@ -1,10 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Truck, RotateCcw, Award, Phone, Mail, MapPin } from 'lucide-react';
+import { useBrandStore } from '@/lib/brand-store';
 
 export default function Footer() {
+  const { siteName, siteLogo, fetchBrand } = useBrandStore();
+
+  useEffect(() => {
+    fetchBrand();
+  }, [fetchBrand]);
+
   return (
     <footer className="bg-[#121212] text-stone-300 pt-16 pb-12 border-t border-[#D4AF37]/30">
       {/* Trust Badges Bar */}
@@ -51,8 +58,8 @@ export default function Footer() {
           <Link href="/" className="inline-flex items-center gap-3">
             <div className="w-10 h-10 rounded-full overflow-hidden border border-[#D4AF37] bg-black flex-shrink-0">
               <img
-                src="/images/logo.png"
-                alt="Shree Fashion Jewellery"
+                src={siteLogo || '/images/logo.png'}
+                alt={siteName}
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = '/logo.png';
@@ -61,7 +68,7 @@ export default function Footer() {
             </div>
             <div>
               <span className="font-serif text-xl font-bold tracking-widest text-[#FAF8F5] uppercase block">
-                Shree Fashion Jewellery
+                {siteName}
               </span>
               <span className="block text-[9.5px] tracking-[0.25em] uppercase text-[#D4AF37] font-medium">
                 Anti-Tarnish & Waterproof Fashion Jewellery
@@ -69,7 +76,7 @@ export default function Footer() {
             </div>
           </Link>
           <p className="text-xs text-stone-400 leading-relaxed pr-6">
-            Shree Fashion Jewellery brings luxury everyday elegance with durable 18K micro gold PVD
+            {siteName} brings luxury everyday elegance with durable 18K micro gold PVD
             plated brass & steel designs, AAA+ cubic zirconia, and bridal polki. Certified waterproof,
             sweatproof, and 100% skin-safe.
           </p>
@@ -134,7 +141,7 @@ export default function Footer() {
 
       {/* Copyright & Disclaimer */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 mt-4 border-t border-stone-800 text-center text-xs text-stone-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <p>© 2026 Shree Fashion Jewellery. All rights reserved.</p>
+        <p>© 2026 {siteName}. All rights reserved.</p>
         <p className="text-[11px] text-stone-500">
           Crafted with devotion • Premium Anti-Tarnish & Waterproof Fashion Jewellery.
         </p>

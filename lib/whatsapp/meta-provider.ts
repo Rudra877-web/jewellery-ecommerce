@@ -249,12 +249,12 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
         type: 'text',
         text: {
           body:
-            `✨ *Order Confirmed - Jewellery Mate* ✨\n\n` +
+            `✨ *Order Confirmed - Shree Fashion Jewellery* ✨\n\n` +
             `Hello ${order.customerName}!\n` +
             `Thank you for your order *${order.orderNumber}* for ${amountText}.\n` +
             `Items: ${itemsSummary}\n` +
             `Delivery Address: ${order.shippingAddress}, ${order.city} - ${order.pincode}\n\n` +
-            `Your handcrafted jewellery is being prepared with insured transit.`,
+            `Your Anti-Tarnish & Waterproof fashion jewellery is being prepared for insured transit.`,
         },
       };
 
@@ -322,7 +322,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
       type: 'text',
       text: {
         body:
-          `✨ *New Order Confirmed - Jewellery Mate* ✨\n\n` +
+          `✨ *New Order Confirmed - Shree Fashion Jewellery* ✨\n\n` +
           `*Order #:* ${order.orderNumber}\n` +
           `*Customer:* ${order.customerName} (${order.customerPhone})\n` +
           `*Amount:* ${amountText} (${order.paymentMethod})\n` +

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { useCustomerStore } from '@/lib/customer-store';
+import { useBrandStore } from '@/lib/brand-store';
 
 interface HeaderProps {
   categories?: Array<{
@@ -49,10 +50,12 @@ export default function Header({ categories = [] }: HeaderProps) {
   const totalCount = useCartStore((s) => s.getTotalCount());
   const openCart = useCartStore((s) => s.openDrawer);
   const { user, fetchUser, logout } = useCustomerStore();
+  const { siteName, siteLogo, fetchBrand } = useBrandStore();
 
   useEffect(() => {
     setMounted(true);
     fetchUser();
+    fetchBrand();
 
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 25);
@@ -254,8 +257,8 @@ export default function Header({ categories = [] }: HeaderProps) {
                 {/* Brand Logo Emblem */}
                 <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full overflow-hidden border-2 border-[#D4AF37] shadow-md group-hover:shadow-[0_0_15px_rgba(212,175,55,0.45)] transition-all flex-shrink-0 bg-black">
                   <img
-                    src="/images/logo.png"
-                    alt="Shree Fashion Jewellery"
+                    src={siteLogo || '/images/logo.png'}
+                    alt={siteName}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = '/logo.png';
@@ -266,7 +269,7 @@ export default function Header({ categories = [] }: HeaderProps) {
                 {/* Typography */}
                 <div className="flex flex-col text-left truncate">
                   <span className="font-serif text-sm sm:text-lg lg:text-[22px] xl:text-[24px] font-bold tracking-[0.10em] sm:tracking-[0.14em] text-stone-950 group-hover:text-[#9A7B1C] transition-colors uppercase leading-none truncate">
-                    Shree Fashion Jewellery
+                    {siteName}
                   </span>
                   <span className="text-[6.5px] sm:text-[7.5px] lg:text-[8px] tracking-[0.22em] sm:tracking-[0.28em] uppercase text-[#9A7B1C] font-semibold mt-0.5 truncate">
                     Anti-Tarnish • Waterproof • Est. 2026
@@ -366,7 +369,7 @@ export default function Header({ categories = [] }: HeaderProps) {
                       <>
                         <div className="px-4 py-3 border-b border-stone-100 bg-[#FAF9F6]">
                           <span className="text-xs font-serif font-bold text-stone-900 block">
-                            Welcome to Shree Fashion Jewellery
+                            Welcome to {siteName}
                           </span>
                           <span className="text-[10px] text-stone-500">
                             Sign in to track orders, save shipping address and favorite pieces
@@ -506,8 +509,8 @@ export default function Header({ categories = [] }: HeaderProps) {
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-full overflow-hidden border border-[#D4AF37] flex-shrink-0 bg-black">
                     <img
-                      src="/images/logo.png"
-                      alt="Shree Fashion Jewellery"
+                      src={siteLogo || '/images/logo.png'}
+                      alt={siteName}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.currentTarget as HTMLImageElement).src = '/logo.png';
@@ -516,7 +519,7 @@ export default function Header({ categories = [] }: HeaderProps) {
                   </div>
                   <div>
                     <span className="font-serif text-sm font-bold tracking-[0.10em] uppercase text-stone-950 block">
-                      Shree Fashion Jewellery
+                      {siteName}
                     </span>
                     <span className="text-[7.5px] tracking-[0.20em] uppercase text-[#9A7B1C] font-semibold block">
                       Anti-Tarnish • Waterproof

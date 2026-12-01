@@ -11,70 +11,101 @@ export const dynamic = 'force-dynamic';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ size?: string; color?: string; coupon?: string }>;
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const product = await prisma.product.findUnique({
-      where: { slug },
-      include: { category: true },
-    });
+    const [product, settings] = await Promise.all([
+      prisma.product.findUnique({
+        where: { slug },
+        include: { category: true },
+      }),
+      prisma.adminSettings.findUnique({ where: { id: 'default' } }),
+    ]);
+
+    const brandName = settings?.siteName || 'Shree Fashion Jewellery';
 
     if (!product) {
-      return { title: 'Product Not Found | Jewellery Mate' };
+      return { title: `Product Not Found | ${brandName}` };
     }
 
     const images = product.images.split('|').map((s) => s.trim()).filter(Boolean);
 
     return {
-      title: `${product.name} | Jewellery Mate`,
+      title: `${product.name} | ${brandName}`,
       description: product.description,
       openGraph: {
-        title: `${product.name} | Handcrafted Indian Jewellery`,
+        title: `${product.name} | ${brandName}`,
         description: product.description,
         images: images.length > 0 ? [{ url: images[0] }] : undefined,
       },
     };
   } catch {
-    return { title: 'Fine Jewellery | Jewellery Mate' };
+    return { title: 'Anti-Tarnish Jewellery | Shree Fashion Jewellery' };
   }
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default async function ProductPage({ params, searchParams }: ProductPageProps) {
   const { slug } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
 
   let rawProduct = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let rawGrouped: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let rawRelated: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let allCategoriesRaw: any[] = [];
+  let brandName = 'Shree Fashion Jewellery';
 
   try {
-    // 1. Fetch Product
-    rawProduct = await prisma.product.findUnique({
-      where: { slug },
-      include: {
-        category: {
-          select: { id: true, name: true, slug: true },
+    // 1. Fetch Product & AdminSettings
+    const [prodRes, settingsRes] = await Promise.all([
+      prisma.product.findUnique({
+        where: { slug },
+        include: {
+          category: {
+            select: { id: true, name: true, slug: true },
+          },
         },
-      },
-    });
+      }),
+      prisma.adminSettings.findUnique({ where: { id: 'default' } }),
+    ]);
+
+    rawProduct = prodRes;
+    if (settingsRes?.siteName) brandName = settingsRes.siteName;
 
     if (rawProduct && rawProduct.status !== 'INACTIVE') {
-      // 2. Fetch Related Products
-      rawRelated = await prisma.product.findMany({
-        where: {
-          categoryId: rawProduct.categoryId,
-          id: { not: rawProduct.id },
-          status: 'ACTIVE',
-        },
-        take: 4,
-        orderBy: { unitsSold: 'desc' },
-      });
+      // 2. Fetch Grouped Products (sharing groupId) & Related Products & Categories
+      const [groupedRes, relatedRes, categoriesRes] = await Promise.all([
+        rawProduct.groupId
+          ? prisma.product.findMany({
+              where: {
+                groupId: rawProduct.groupId,
+                status: 'ACTIVE',
+              },
+              orderBy: { price: 'asc' },
+            })
+          : Promise.resolve([]),
+        prisma.product.findMany({
+          where: {
+            categoryId: rawProduct.categoryId,
+            id: { not: rawProduct.id },
+            status: 'ACTIVE',
+          },
+          take: 4,
+          orderBy: { unitsSold: 'desc' },
+        }),
+        prisma.category.findMany({
+          orderBy: { sortOrder: 'asc' },
+        }),
+      ]);
 
-      // 3. Fetch all categories for navigation
-      allCategoriesRaw = await prisma.category.findMany({
-        orderBy: { sortOrder: 'asc' },
-      });
+      rawGrouped = groupedRes;
+      rawRelated = relatedRes;
+      allCategoriesRaw = categoriesRes;
     }
   } catch (err) {
     console.warn('[ProductPage] Database query skipped or failed:', err);
@@ -114,7 +145,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
     createdAt: rawProduct.createdAt.toISOString(),
   };
 
-  const relatedProducts: ProductData[] = rawRelated.map((p) => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapProductData = (p: any): ProductData => ({
     id: p.id,
     sku: p.sku,
     name: p.name,
@@ -140,7 +172,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
     groupId: p.groupId || undefined,
     isClearance: p.isClearance,
     clearancePrice: p.clearancePrice || undefined,
-  }));
+  });
+
+  const groupedProducts: ProductData[] = rawGrouped.map(mapProductData);
+  const relatedProducts: ProductData[] = rawRelated.map(mapProductData);
 
   const allCategories: CategoryData[] = allCategoriesRaw.map((c) => ({
     id: c.id,
@@ -148,6 +183,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
     slug: c.slug,
     sortOrder: c.sortOrder,
   }));
+
+  const effectivePrice =
+    product.isClearance && product.clearancePrice ? product.clearancePrice : product.price;
 
   // 4. Schema.org JSON-LD structured data for Google Shopping and Rich Results
   const jsonLd = {
@@ -159,12 +197,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
     sku: product.sku,
     brand: {
       '@type': 'Brand',
-      name: 'Jewellery Mate',
+      name: brandName,
     },
     offers: {
       '@type': 'Offer',
       priceCurrency: 'INR',
-      price: product.price,
+      price: effectivePrice,
       itemCondition: 'https://schema.org/NewCondition',
       availability:
         product.stock > 0
@@ -172,7 +210,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           : 'https://schema.org/OutOfStock',
       seller: {
         '@type': 'Organization',
-        name: 'Jewellery Mate',
+        name: brandName,
       },
     },
   };
@@ -186,7 +224,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
       />
       <Header categories={allCategories} />
       <main className="flex-1">
-        <ProductDetailView product={product} relatedProducts={relatedProducts} />
+        <ProductDetailView
+          product={product}
+          groupedProducts={groupedProducts}
+          relatedProducts={relatedProducts}
+          initialSize={resolvedSearch.size}
+          initialColor={resolvedSearch.color}
+        />
       </main>
       <Footer />
     </div>

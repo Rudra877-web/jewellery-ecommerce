@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const { slug } = await params;
   if (slug === 'all') {
     return {
-      title: 'All Jewellery Collections | Jewellery Mate',
-      description: 'Explore the complete catalogue of 22K Gold, Solitaires, Polki and Sterling Silver jewellery.',
+      title: 'All Jewellery Collections | Shree Fashion Jewellery',
+      description: 'Explore our complete catalogue of 18K Micro Gold PVD Plated, Anti-Tarnish & Waterproof fashion jewellery.',
     };
   }
 
@@ -27,14 +27,14 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
       where: { slug },
     });
 
-    if (!category) return { title: 'Category Not Found | Jewellery Mate' };
+    if (!category) return { title: 'Category Not Found | Shree Fashion Jewellery' };
 
     return {
-      title: `${category.name} Collection | Jewellery Mate`,
-      description: category.description || `Handcrafted fine ${category.name} in 22K Gold and diamonds.`,
+      title: `${category.name} Collection | Shree Fashion Jewellery`,
+      description: category.description || `Waterproof & anti-tarnish ${category.name} crafted in 18K micro gold PVD plating.`,
     };
   } catch {
-    return { title: 'Collections | Jewellery Mate' };
+    return { title: 'Collections | Shree Fashion Jewellery' };
   }
 }
 
@@ -123,6 +123,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
       categoryId: p.categoryId,
       category: p.category,
       subcategory: p.subcategory,
+      sizes: p.sizes || undefined,
+      colors: p.colors || undefined,
+      groupId: p.groupId || undefined,
+      isClearance: p.isClearance,
+      clearancePrice: p.clearancePrice || undefined,
       createdAt: p.createdAt.toISOString(),
     }));
   } catch (err) {

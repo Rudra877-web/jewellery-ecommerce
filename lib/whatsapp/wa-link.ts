@@ -51,14 +51,14 @@ export function generateOrderWhatsAppLink(
     : '';
 
   const message =
-    `💎 *NEW ORDER CONFIRMATION - JEWELLERY MATE* 💎\n\n` +
+    `💎 *NEW ORDER CONFIRMATION - SHREE FASHION JEWELLERY* 💎\n\n` +
     `*Order Ref:* ${order.orderNumber}\n` +
     `*Customer:* ${order.customerName} (${order.customerPhone || 'N/A'})\n\n` +
     addressText +
     (itemsText ? `🛍️ *Order Items:*\n${itemsText}\n\n` : '') +
     `💰 *Total Amount:* ₹${order.totalAmount.toLocaleString('en-IN')} (${order.paymentMethod})\n` +
     `✨ *Status:* Confirmed & Ready for Insured Dispatch\n\n` +
-    `_Thank you for choosing Jewellery Mate Fine Jewellery!_`;
+    `_Thank you for choosing Shree Fashion Jewellery!_`;
 
   return `https://wa.me/${cleanOwnerPhone}?text=${encodeURIComponent(message)}`;
 }
@@ -80,18 +80,18 @@ export function generateCustomerUpdateWhatsAppLink(
 
   const shippingInfo = order.awbCode
     ? `🚚 *Courier:* ${order.courierName || 'Blue Dart / Delhivery'}\n📦 *AWB Tracking No:* ${order.awbCode}\n`
-    : `🚚 *Status:* In Processing & Hallmarking verification\n`;
+    : `🚚 *Status:* In Processing & Anti-Tarnish Quality Inspection\n`;
 
   const trackingLink = order.trackingUrl ? `🔗 *Track Online:* ${order.trackingUrl}\n\n` : '\n';
 
   const message =
     `Namaste ${order.customerName}! ✨\n\n` +
-    `Update on your *Jewellery Mate* order *${order.orderNumber}*:\n\n` +
+    `Update on your *Shree Fashion Jewellery* order *${order.orderNumber}*:\n\n` +
     shippingInfo +
     trackingLink +
-    `Your precious handcrafted jewels are safely insured in transit.\n\n` +
+    `Your Anti-Tarnish & Waterproof fashion jewellery parcel is safely insured in transit.\n\n` +
     `For any concierge assistance, simply reply here.\n\n` +
-    `Warm regards,\n*Jewellery Mate Concierge*`;
+    `Warm regards,\n*Shree Fashion Jewellery Concierge*`;
 
   return `https://wa.me/${cleanCustomerPhone}?text=${encodeURIComponent(message)}`;
 }

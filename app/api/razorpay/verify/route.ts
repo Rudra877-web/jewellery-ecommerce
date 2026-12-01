@@ -4,6 +4,7 @@ import { verifyRazorpaySignature } from '@/lib/razorpay';
 import { createShiprocketOrder } from '@/lib/shiprocket';
 import { sendOwnerOrderWhatsAppNotification } from '@/lib/whatsapp';
 import { getCustomerSession } from '@/lib/customer-auth';
+import { validatePromoDiscount, checkPincodeBlockStatus } from '@/lib/order-pricing';
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
       city,
       state,
       saveAddressToProfile,
+      promoCode,
       items,
     } = body;
 
@@ -36,6 +38,16 @@ export async function POST(req: NextRequest) {
     if (!isValid) {
       return NextResponse.json(
         { error: 'Payment signature verification failed. Please contact support.' },
+        { status: 400 }
+      );
+    }
+
+    // 1b. Pincode Blacklist Verification
+    const cleanPin = (pincode || '').toString().trim().replace(/\D/g, '');
+    const pinBlock = await checkPincodeBlockStatus(cleanPin);
+    if (pinBlock.blocked) {
+      return NextResponse.json(
+        { error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}).` },
         { status: 400 }
       );
     }
@@ -87,7 +99,9 @@ export async function POST(req: NextRequest) {
     }
 
     const shippingFee = 0;
-    const totalAmount = calculatedSubtotal + shippingFee;
+    const promoResult = await validatePromoDiscount(promoCode, calculatedSubtotal);
+    const discountAmount = promoResult.discountAmount;
+    const totalAmount = Math.max(0, calculatedSubtotal + shippingFee - discountAmount);
     const resolvedUserId = userId || session?.userId || null;
 
     // 3. Create Order in Database as PAID
@@ -104,7 +118,7 @@ export async function POST(req: NextRequest) {
         state: state.trim(),
         subtotal: calculatedSubtotal,
         shippingFee,
-        discount: 0,
+        discount: discountAmount,
         totalAmount,
         paymentMethod: 'RAZORPAY',
         paymentStatus: 'PAID',

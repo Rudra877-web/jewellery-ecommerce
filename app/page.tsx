@@ -91,6 +91,11 @@ export default async function HomePage() {
       categoryId: p.categoryId,
       category: p.category,
       subcategory: p.subcategory,
+      sizes: p.sizes || undefined,
+      colors: p.colors || undefined,
+      groupId: p.groupId || undefined,
+      isClearance: p.isClearance,
+      clearancePrice: p.clearancePrice || undefined,
       createdAt: p.createdAt.toISOString(),
     }));
   } catch (err) {

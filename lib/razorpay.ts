@@ -71,7 +71,7 @@ export async function createRazorpayOrder({
         currency: 'INR',
         receipt: orderNumber,
         notes: {
-          platform: 'Jewellery Mate Luxury E-Commerce',
+          platform: 'Shree Fashion Jewellery E-Commerce',
           orderNumber,
         },
       }),

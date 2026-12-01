@@ -231,7 +231,7 @@ export default function AdminSliderPage() {
                 <label className="block font-medium text-stone-700 mb-1">Subtitle</label>
                 <input
                   type="text"
-                  placeholder="e.g. Handcrafted in 22K Gold and certified uncut polki diamonds."
+                  placeholder="e.g. Handcrafted Anti-Tarnish 18K PVD Plated & AAA+ Polki jewellery."
                   value={form.subtitle}
                   onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
                   className="w-full p-2.5 rounded-lg border border-stone-300"

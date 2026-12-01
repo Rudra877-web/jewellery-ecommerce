@@ -32,15 +32,20 @@ export default function AdminProductsPage() {
     price: '',
     mrp: '',
     stock: '10',
-    metal: 'Gold',
-    purity: '22K',
-    stone: 'None',
+    metal: 'Stainless Steel & Brass',
+    purity: '18K Micro Gold PVD',
+    stone: 'AAA+ Cubic Zirconia',
     occasion: 'Festive',
     gender: 'Women',
-    weightGrams: '5.0',
+    weightGrams: '12.0',
     images: '/products/gold-floral-ring.jpg',
     isBestseller: false,
     status: 'ACTIVE',
+    sizes: '',
+    colors: '',
+    groupId: '',
+    isClearance: false,
+    clearancePrice: '',
   });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -120,15 +125,20 @@ export default function AdminProductsPage() {
           price: '',
           mrp: '',
           stock: '10',
-          metal: 'Gold',
-          purity: '22K',
-          stone: 'None',
+          metal: 'Stainless Steel & Brass',
+          purity: '18K Micro Gold PVD',
+          stone: 'AAA+ Cubic Zirconia',
           occasion: 'Festive',
           gender: 'Women',
-          weightGrams: '5.0',
+          weightGrams: '12.0',
           images: '/products/gold-floral-ring.jpg',
           isBestseller: false,
           status: 'ACTIVE',
+          sizes: '',
+          colors: '',
+          groupId: '',
+          isClearance: false,
+          clearancePrice: '',
         });
       } else {
         alert(data.error || 'Failed to create product');
@@ -392,33 +402,86 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div>
-                  <label className="block font-medium text-stone-700 mb-1">Metal</label>
+                  <label className="block font-medium text-stone-700 mb-1">Base Material</label>
                   <select
                     value={form.metal}
                     onChange={(e) => setForm({ ...form, metal: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-stone-300 bg-white"
                   >
-                    <option value="Gold">Gold</option>
-                    <option value="Silver">Silver</option>
-                    <option value="Rose Gold">Rose Gold</option>
-                    <option value="Platinum">Platinum</option>
-                    <option value="Artificial">Artificial</option>
+                    <option value="Stainless Steel & Brass">Stainless Steel & Brass</option>
+                    <option value="Anti-Tarnish Brass">Anti-Tarnish Brass</option>
+                    <option value="Surgical Stainless Steel">Surgical Stainless Steel</option>
+                    <option value="Alloy / Imitation">Alloy / Imitation</option>
+                    <option value="Rose Gold Plated">Rose Gold Plated</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-stone-700 mb-1">Purity</label>
+                  <label className="block font-medium text-stone-700 mb-1">Plating / Finish</label>
                   <select
                     value={form.purity}
                     onChange={(e) => setForm({ ...form, purity: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-stone-300 bg-white"
                   >
-                    <option value="24K">24K</option>
-                    <option value="22K">22K</option>
-                    <option value="18K">18K</option>
-                    <option value="14K">14K</option>
-                    <option value="925">925 Silver</option>
+                    <option value="18K Micro Gold PVD">18K Micro Gold PVD</option>
+                    <option value="Rose Gold PVD">Rose Gold PVD</option>
+                    <option value="Silver Rhodium">Silver Rhodium</option>
+                    <option value="Antique Matte Finish">Antique Matte Finish</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-stone-700 mb-1">Sizes (Optional, comma-separated)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Free Size, 12, 14, 16 or 2.4, 2.6"
+                    value={form.sizes}
+                    onChange={(e) => setForm({ ...form, sizes: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-stone-300"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-stone-700 mb-1">Colors / Finishes (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 18K Gold Plated, Rose Gold, Silver"
+                    value={form.colors}
+                    onChange={(e) => setForm({ ...form, colors: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-stone-300"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-stone-700 mb-1">Group ID (Link Variants)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. GRP-VANKI-01"
+                    value={form.groupId}
+                    onChange={(e) => setForm({ ...form, groupId: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-stone-300 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-stone-700 mb-1">Clearance Deal Price (₹)</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={form.isClearance}
+                      onChange={(e) => setForm({ ...form, isClearance: e.target.checked })}
+                      className="rounded text-[#D4AF37]"
+                      title="Mark as Clearance Sale"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Clearance price (optional)"
+                      disabled={!form.isClearance}
+                      value={form.clearancePrice}
+                      onChange={(e) => setForm({ ...form, clearancePrice: e.target.value })}
+                      className="flex-1 p-2.5 rounded-lg border border-stone-300 disabled:bg-stone-100"
+                    />
+                  </div>
                 </div>
 
                 <div>

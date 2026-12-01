@@ -422,7 +422,7 @@ export default function PaymentGatewayModal({
                 Payment Authorized!
               </h3>
               <p className="text-xs text-stone-500">
-                Generating hallmarked invoice, Shiprocket transit AWB, and dispatching your WhatsApp order confirmation...
+                Generating invoice, Shiprocket transit AWB, and dispatching your WhatsApp order confirmation...
               </p>
             </div>
           )}

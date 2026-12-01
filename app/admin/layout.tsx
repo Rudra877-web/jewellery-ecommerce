@@ -19,6 +19,7 @@ import {
   Calendar,
   Wand2,
 } from 'lucide-react';
+import { useBrandStore } from '@/lib/brand-store';
 
 export default function AdminLayout({
   children,
@@ -28,6 +29,11 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const { siteName, siteLogo, fetchBrand } = useBrandStore();
+
+  useEffect(() => {
+    fetchBrand();
+  }, [fetchBrand]);
 
   useEffect(() => {
     if (pathname === '/admin/login') {
@@ -93,8 +99,8 @@ export default function AdminLayout({
             <Link href="/admin" className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full overflow-hidden border border-[#D4AF37] bg-black flex-shrink-0">
                 <img
-                  src="/images/logo.png"
-                  alt="Shree Fashion Jewellery"
+                  src={siteLogo || '/images/logo.png'}
+                  alt={siteName}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = '/logo.png';
@@ -103,7 +109,7 @@ export default function AdminLayout({
               </div>
               <div className="flex flex-col truncate">
                 <span className="font-serif text-sm font-bold tracking-wider text-white uppercase truncate">
-                  Shree Fashion
+                  {siteName}
                 </span>
                 <span className="text-[8.5px] tracking-[0.2em] uppercase text-[#D4AF37] font-semibold truncate">
                   Management Console

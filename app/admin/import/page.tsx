@@ -210,7 +210,7 @@ export default function AdminCsvImportPage() {
             </label>
             <textarea
               rows={5}
-              placeholder="sku,name,description,category,subcategory,price,mrp,stock,metal,purity,stone,occasion,gender,weight_grams,image_urls,is_bestseller,status&#10;JM-RNG-101,Diamond Tiara Ring,...,Rings,Bands,45000,52000,10,Gold,22K,Diamond,Bridal,Women,4.5,https://...,TRUE,ACTIVE"
+              placeholder="sku,name,description,category,subcategory,price,mrp,stock,metal,purity,stone,occasion,gender,weight_grams,image_urls,is_bestseller,status,sizes,colors,group_id,is_clearance,clearance_price&#10;SFJ-RNG-101,Waterproof Solitaire Ring,...,Rings,Bands,1499,2499,25,Stainless Steel & Brass,18K Micro Gold PVD,AAA+ Cubic Zirconia,Bridal,Women,4.5,https://...,TRUE,ACTIVE,Size 12|Size 14|Size 16,18K Gold Plated|Rose Gold,GRP-RINGS,FALSE,"
               value={csvText}
               onChange={(e) => {
                 setCsvText(e.target.value);

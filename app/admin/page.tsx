@@ -63,7 +63,7 @@ export default async function AdminDashboardPage() {
             Overview & Telemetry
           </span>
           <h1 className="font-serif text-3xl font-semibold text-stone-900">
-            Jewellery Mate Dashboard
+            Shree Fashion Jewellery Dashboard
           </h1>
         </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ShoppingBag,
@@ -22,10 +23,19 @@ import { handleImageError, FALLBACK_JEWELLERY_IMAGE } from '@/lib/image-fallback
 
 interface ProductDetailViewProps {
   product: ProductData;
+  groupedProducts?: ProductData[];
   relatedProducts: ProductData[];
+  initialSize?: string;
+  initialColor?: string;
 }
 
-export default function ProductDetailView({ product, relatedProducts }: ProductDetailViewProps) {
+export default function ProductDetailView({
+  product,
+  groupedProducts = [],
+  relatedProducts,
+  initialSize,
+  initialColor,
+}: ProductDetailViewProps) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
 
@@ -49,8 +59,15 @@ export default function ProductDetailView({ product, relatedProducts }: ProductD
   const sizesList = product.sizes ? product.sizes.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const colorsList = product.colors ? product.colors.split(',').map((c) => c.trim()).filter(Boolean) : [];
 
-  const [selectedSize, setSelectedSize] = useState<string>(sizesList[0] || '');
-  const [selectedColor, setSelectedColor] = useState<string>(colorsList[0] || '');
+  const matchedSize = initialSize
+    ? sizesList.find((s) => s.toLowerCase() === initialSize.toLowerCase()) || sizesList[0] || ''
+    : sizesList[0] || '';
+  const matchedColor = initialColor
+    ? colorsList.find((c) => c.toLowerCase() === initialColor.toLowerCase()) || colorsList[0] || ''
+    : colorsList[0] || '';
+
+  const [selectedSize, setSelectedSize] = useState<string>(matchedSize);
+  const [selectedColor, setSelectedColor] = useState<string>(matchedColor);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [pincode, setPincode] = useState('');
   const [pincodeLoading, setPincodeLoading] = useState(false);
@@ -328,6 +345,55 @@ export default function ProductDetailView({ product, relatedProducts }: ProductD
               <span className="text-emerald-700 font-medium">100% Anti-Tarnish & Waterproof</span>
             </div>
           </div>
+
+          {/* Grouped Design / Variant Switcher (When products share a Group ID in Google Sheet / Catalog) */}
+          {groupedProducts && groupedProducts.length > 1 && (
+            <div className="space-y-2.5 p-3.5 rounded-xl bg-[#FDFBF7] border border-[#D4AF37]/30">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-stone-900 uppercase tracking-wider">
+                  Collection Group Variants ({groupedProducts.length} Styles):
+                </span>
+                {product.groupId && (
+                  <span className="text-[10px] font-mono text-[#9A7B1C] bg-[#FAF3D1] px-2 py-0.5 rounded font-semibold">
+                    {product.groupId}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {groupedProducts.map((gp) => {
+                  const isCurrent = gp.id === product.id;
+                  const gpImg = Array.isArray(gp.images) ? gp.images[0] : FALLBACK_JEWELLERY_IMAGE;
+                  const gpPrice = gp.isClearance && gp.clearancePrice ? gp.clearancePrice : gp.price;
+                  return (
+                    <Link
+                      key={gp.id}
+                      href={`/product/${gp.slug}`}
+                      className={`flex items-center gap-2.5 p-1.5 pr-3 rounded-xl border transition-all ${
+                        isCurrent
+                          ? 'border-[#D4AF37] bg-white shadow-sm ring-2 ring-[#D4AF37]/40'
+                          : 'border-stone-200 bg-white/70 hover:border-[#D4AF37]/70 hover:bg-white'
+                      }`}
+                    >
+                      <img
+                        src={gpImg || FALLBACK_JEWELLERY_IMAGE}
+                        alt={gp.name}
+                        className="w-10 h-10 rounded-lg object-cover border border-stone-200 flex-shrink-0"
+                        onError={handleImageError}
+                      />
+                      <div className="min-w-0 max-w-[140px]">
+                        <span className="text-[11px] font-semibold text-stone-900 truncate block">
+                          {gp.name}
+                        </span>
+                        <span className="text-[10px] font-bold text-[#9A7B1C] block">
+                          ₹{gpPrice.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Color / Finish Selector (When available) */}
           {colorsList.length > 0 && (

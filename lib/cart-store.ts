@@ -8,8 +8,8 @@ interface CartState {
   items: CartItem[];
   isDrawerOpen: boolean;
   addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void;
-  removeItem: (sku: string) => void;
-  updateQuantity: (sku: string, quantity: number) => void;
+  removeItem: (sku: string, size?: string, color?: string) => void;
+  updateQuantity: (sku: string, quantity: number, size?: string, color?: string) => void;
   clearCart: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -52,20 +52,31 @@ export const useCartStore = create<CartState>()(
         });
       },
 
-      removeItem: (sku) => {
+      removeItem: (sku, size, color) => {
         set((state) => ({
-          items: state.items.filter((i) => i.sku !== sku),
+          items: state.items.filter(
+            (i) =>
+              !(
+                i.sku === sku &&
+                (size === undefined || (i.size || '') === (size || '')) &&
+                (color === undefined || (i.color || '') === (color || ''))
+              )
+          ),
         }));
       },
 
-      updateQuantity: (sku, qty) => {
+      updateQuantity: (sku, qty, size, color) => {
         if (qty <= 0) {
-          get().removeItem(sku);
+          get().removeItem(sku, size, color);
           return;
         }
         set((state) => ({
           items: state.items.map((i) =>
-            i.sku === sku ? { ...i, quantity: Math.min(qty, i.stock || 99) } : i
+            i.sku === sku &&
+            (size === undefined || (i.size || '') === (size || '')) &&
+            (color === undefined || (i.color || '') === (color || ''))
+              ? { ...i, quantity: Math.min(qty, i.stock || 99) }
+              : i
           ),
         }));
       },
