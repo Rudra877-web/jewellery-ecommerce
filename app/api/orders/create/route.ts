@@ -35,12 +35,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Your cart is empty.' }, { status: 400 });
     }
 
-    // 1b. Server-side Pincode Blacklist Check
+    // 1b. Server-side Pincode & State Exclusion Check
     const cleanPin = pincode.trim().replace(/\D/g, '');
-    const pinBlock = await checkPincodeBlockStatus(cleanPin);
+    const pinBlock = await checkPincodeBlockStatus(cleanPin, state);
     if (pinBlock.blocked) {
       return NextResponse.json({
-        error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}). Please choose an alternate address.`
+        error:
+          pinBlock.scope === 'STATE'
+            ? `Delivery is currently excluded for ${pinBlock.excludedState || state} (${pinBlock.reason}). Please choose an alternate shipping state.`
+            : `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}). Please choose an alternate address.`
       }, { status: 400 });
     }
 

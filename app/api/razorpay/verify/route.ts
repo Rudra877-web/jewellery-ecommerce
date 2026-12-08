@@ -42,12 +42,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1b. Pincode Blacklist Verification
+    // 1b. Pincode & State Exclusion Verification
     const cleanPin = (pincode || '').toString().trim().replace(/\D/g, '');
-    const pinBlock = await checkPincodeBlockStatus(cleanPin);
+    const pinBlock = await checkPincodeBlockStatus(cleanPin, state);
     if (pinBlock.blocked) {
       return NextResponse.json(
-        { error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}).` },
+        {
+          error:
+            pinBlock.scope === 'STATE'
+              ? `Delivery is currently excluded for ${pinBlock.excludedState || state} (${pinBlock.reason}).`
+              : `Delivery is currently unserviceable to PIN code ${cleanPin} (${pinBlock.reason}).`,
+        },
         { status: 400 }
       );
     }

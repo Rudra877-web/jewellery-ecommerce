@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { checkAdminSession } from '@/lib/admin-auth';
-import { lookupPincode } from '@/lib/pincode';
+import { lookupPincode, canonicalStateName } from '@/lib/pincode';
 
 export async function GET(req: NextRequest) {
   try {
@@ -36,18 +36,44 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const totalCount = await prisma.pincodeRule.count();
-    const blacklistCount = await prisma.pincodeRule.count({ where: { type: 'BLACKLIST' } });
-    const allowedCount = await prisma.pincodeRule.count({ where: { type: 'ALLOWED' } });
+    const stateWhereClause: Record<string, unknown> = {};
+    if (typeFilter && (typeFilter === 'BLACKLIST' || typeFilter === 'ALLOWED')) {
+      stateWhereClause.type = typeFilter;
+    }
+    if (search) {
+      stateWhereClause.OR = [
+        { state: { contains: search, mode: 'insensitive' } },
+        { reason: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const stateRules = await prisma.stateRule.findMany({
+      where: stateWhereClause,
+      orderBy: { state: 'asc' },
+    });
+
+    const [totalCount, blacklistCount, allowedCount, stateTotalCount, stateBlacklistCount, stateAllowedCount] =
+      await Promise.all([
+        prisma.pincodeRule.count(),
+        prisma.pincodeRule.count({ where: { type: 'BLACKLIST' } }),
+        prisma.pincodeRule.count({ where: { type: 'ALLOWED' } }),
+        prisma.stateRule.count(),
+        prisma.stateRule.count({ where: { type: 'BLACKLIST' } }),
+        prisma.stateRule.count({ where: { type: 'ALLOWED' } }),
+      ]);
 
     return NextResponse.json({
       success: true,
       rules,
+      stateRules,
       mode: settings?.pincodeMode || 'BLACKLIST',
       stats: {
         total: totalCount,
         blacklist: blacklistCount,
         allowed: allowedCount,
+        stateTotal: stateTotalCount,
+        stateBlacklist: stateBlacklistCount,
+        stateAllowed: stateAllowedCount,
       },
     });
   } catch (error: unknown) {
@@ -64,7 +90,68 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { pincodes, pincode, city, state, type = 'BLACKLIST', reason, isActive = true } = body;
+    const {
+      scope = 'PINCODE',
+      pincodes,
+      pincode,
+      city,
+      state,
+      states,
+      type = 'BLACKLIST',
+      reason,
+      isActive = true,
+    } = body;
+
+    // Handle State Exclusion / Permission Rules (single state or bulk array of states)
+    if (scope === 'STATE') {
+      const rawStates: string[] = Array.isArray(states)
+        ? states
+        : typeof state === 'string' && state.trim()
+          ? [state]
+          : [];
+
+      const cleanedStates = Array.from(
+        new Set(rawStates.map((s) => canonicalStateName(String(s))).filter(Boolean))
+      );
+
+      if (cleanedStates.length === 0) {
+        return NextResponse.json({ error: 'Please select at least one valid State or Union Territory.' }, { status: 400 });
+      }
+
+      const normalizedType = type === 'ALLOWED' ? 'ALLOWED' : 'BLACKLIST';
+      const defaultReason =
+        normalizedType === 'BLACKLIST'
+          ? 'State-wide shipping excluded by admin'
+          : 'State-wide shipping permitted';
+
+      const savedRules = [];
+      for (const st of cleanedStates) {
+        const saved = await prisma.stateRule.upsert({
+          where: { state: st },
+          update: {
+            type: normalizedType,
+            reason: reason?.trim() || defaultReason,
+            isActive: typeof isActive === 'boolean' ? isActive : true,
+          },
+          create: {
+            state: st,
+            type: normalizedType,
+            reason: reason?.trim() || defaultReason,
+            isActive: typeof isActive === 'boolean' ? isActive : true,
+          },
+        });
+        savedRules.push(saved);
+      }
+
+      return NextResponse.json({
+        success: true,
+        message:
+          savedRules.length === 1
+            ? `State rule for "${savedRules[0].state}" (${normalizedType}) saved successfully.`
+            : `Saved ${savedRules.length} state rules (${normalizedType}).`,
+        stateRules: savedRules,
+      });
+    }
 
     // Handle Bulk Import (array of pincode strings or comma/newline separated list)
     if (Array.isArray(pincodes) || (typeof pincode === 'string' && (pincode.includes(',') || pincode.includes('\n')))) {
@@ -180,10 +267,26 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // Update single rule status
-    const { id, isActive, reason, type } = body;
+    // Update single PIN or State rule status
+    const { id, scope = 'PINCODE', isActive, reason, type } = body;
     if (!id) {
       return NextResponse.json({ error: 'Rule ID is required.' }, { status: 400 });
+    }
+
+    if (scope === 'STATE') {
+      const updatedState = await prisma.stateRule.update({
+        where: { id },
+        data: {
+          isActive: typeof isActive === 'boolean' ? isActive : undefined,
+          reason: reason !== undefined ? reason : undefined,
+          type: type || undefined,
+        },
+      });
+      return NextResponse.json({
+        success: true,
+        message: 'State rule updated successfully.',
+        stateRule: updatedState,
+      });
     }
 
     const updated = await prisma.pincodeRule.update({
@@ -215,9 +318,18 @@ export async function DELETE(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
+    const scope = searchParams.get('scope') || 'PINCODE';
 
     if (!id) {
       return NextResponse.json({ error: 'Rule ID is required.' }, { status: 400 });
+    }
+
+    if (scope === 'STATE') {
+      await prisma.stateRule.delete({ where: { id } });
+      return NextResponse.json({
+        success: true,
+        message: 'State rule deleted successfully.',
+      });
     }
 
     await prisma.pincodeRule.delete({

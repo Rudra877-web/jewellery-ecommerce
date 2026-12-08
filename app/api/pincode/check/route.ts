@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { lookupPincode } from '@/lib/pincode';
 import { checkShiprocketServiceability } from '@/lib/shiprocket';
+import { checkPincodeBlockStatus } from '@/lib/order-pricing';
 import prisma from '@/lib/prisma';
 
 export async function POST(req: NextRequest) {
   try {
-    const { pincode } = await req.json();
+    const { pincode, state: submittedState } = await req.json();
 
     if (!pincode || typeof pincode !== 'string') {
       return NextResponse.json({ error: 'Valid 6-digit pincode is required' }, { status: 400 });
@@ -19,48 +20,39 @@ export async function POST(req: NextRequest) {
     // 1. Resolve city / state
     const locationInfo = await lookupPincode(cleanPin);
 
-    // 2. Fetch admin settings and check Pincode Rules (Blacklist / Whitelist)
+    // 2. Fetch admin settings & evaluate Pincode + State Exclusion rules
     let settings = null;
-    let pincodeRule = null;
     try {
       settings = await prisma.adminSettings.findUnique({ where: { id: 'default' } });
-      pincodeRule = await prisma.pincodeRule.findUnique({ where: { pincode: cleanPin } });
     } catch (dbErr) {
-      console.warn('[Pincode Check]: Could not fetch admin settings / rules from DB', dbErr);
+      console.warn('[Pincode Check]: Could not fetch admin settings from DB', dbErr);
     }
 
-    const mode = settings?.pincodeMode || 'BLACKLIST';
+    const blockStatus = await checkPincodeBlockStatus(
+      cleanPin,
+      typeof submittedState === 'string' ? submittedState : null,
+      locationInfo?.state || null
+    );
 
-    // Blacklist check: if pincode is blacklisted, block delivery immediately
-    if (mode === 'BLACKLIST') {
-      if (pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
-        return NextResponse.json({
-          success: true,
-          pincode: cleanPin,
-          city: pincodeRule.city || locationInfo?.city || 'Your Area',
-          state: pincodeRule.state || locationInfo?.state || 'India',
-          serviceable: false,
-          blacklisted: true,
-          codAvailable: false,
-          reason: pincodeRule.reason || 'Delivery is restricted to this PIN code.',
-          error: `Delivery is currently unserviceable to PIN code ${cleanPin} (${pincodeRule.reason || 'Restricted delivery zone'}).`,
-        });
-      }
-    } else if (mode === 'WHITELIST') {
-      const isAllowed = pincodeRule && pincodeRule.type === 'ALLOWED' && pincodeRule.isActive;
-      if (!isAllowed) {
-        return NextResponse.json({
-          success: true,
-          pincode: cleanPin,
-          city: locationInfo?.city || 'Your Area',
-          state: locationInfo?.state || 'India',
-          serviceable: false,
-          blacklisted: true,
-          codAvailable: false,
-          reason: 'This PIN code is outside our pre-approved delivery serviceable network.',
-          error: `Delivery is currently unserviceable to PIN code ${cleanPin}.`,
-        });
-      }
+    if (blockStatus.blocked) {
+      const resolvedCity = blockStatus.city || locationInfo?.city || 'Your Area';
+      const resolvedState = blockStatus.state || locationInfo?.state || submittedState || 'India';
+      return NextResponse.json({
+        success: true,
+        pincode: cleanPin,
+        city: resolvedCity,
+        state: resolvedState,
+        serviceable: false,
+        blacklisted: true,
+        stateExcluded: blockStatus.scope === 'STATE',
+        excludedState: blockStatus.excludedState || null,
+        codAvailable: false,
+        reason: blockStatus.reason || 'Delivery is restricted to this PIN code.',
+        error:
+          blockStatus.scope === 'STATE'
+            ? `Delivery is currently excluded for ${blockStatus.excludedState || resolvedState} (${blockStatus.reason || 'Restricted state'}).`
+            : `Delivery is currently unserviceable to PIN code ${cleanPin} (${blockStatus.reason || 'Restricted delivery zone'}).`,
+      });
     }
 
     // 3. Query Shiprocket serviceability

@@ -11,6 +11,86 @@ export interface PincodeInfo {
   shippingRate: number;
 }
 
+export const INDIAN_STATES_AND_UTS: readonly string[] = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+] as const;
+
+const STATE_ALIASES: Record<string, string> = {
+  'nct of delhi': 'delhi',
+  'new delhi': 'delhi',
+  'jammu & kashmir': 'jammu and kashmir',
+  'j&k': 'jammu and kashmir',
+  'jk': 'jammu and kashmir',
+  'orissa': 'odisha',
+  'pondicherry': 'puducherry',
+  'uttaranchal': 'uttarakhand',
+  'andaman & nicobar': 'andaman and nicobar islands',
+  'andaman and nicobar': 'andaman and nicobar islands',
+  'andaman & nicobar islands': 'andaman and nicobar islands',
+  'dadra & nagar haveli': 'dadra and nagar haveli and daman and diu',
+  'daman & diu': 'dadra and nagar haveli and daman and diu',
+  'dadra and nagar haveli': 'dadra and nagar haveli and daman and diu',
+  'daman and diu': 'dadra and nagar haveli and daman and diu',
+  'dadra & nagar haveli and daman & diu': 'dadra and nagar haveli and daman and diu',
+};
+
+export function normalizeStateName(raw?: string | null): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  return STATE_ALIASES[cleaned] || cleaned;
+}
+
+export function canonicalStateName(raw: string): string {
+  const norm = normalizeStateName(raw);
+  const found = INDIAN_STATES_AND_UTS.find((s) => normalizeStateName(s) === norm);
+  return found || raw.trim();
+}
+
+export function statesMatch(a?: string | null, b?: string | null): boolean {
+  const na = normalizeStateName(a);
+  const nb = normalizeStateName(b);
+  if (!na || !nb) return false;
+  return na === nb;
+}
+
 // Offline fallback map for top Indian pin regions
 const PINCODE_MAP: Record<string, { city: string; state: string; days: number }> = {
   // Delhi NCR
@@ -180,9 +260,28 @@ export async function lookupPincode(pincode: string): Promise<PincodeInfo | null
     // Network or timeout, fallback gracefully
   }
 
-  // 3. Fallback to PIN prefix zone deduction
+  // 3. Fallback to PIN prefix zone deduction (check 3-digit prefix first for NE/Ladakh accuracy)
+  const prefix3 = cleaned.substring(0, 3);
+  const PIN_PREFIX3_STATE: Record<string, string> = {
+    '194': 'Ladakh',
+    '403': 'Goa',
+    '605': 'Puducherry',
+    '682': 'Lakshadweep',
+    '737': 'Sikkim',
+    '744': 'Andaman and Nicobar Islands',
+    '790': 'Arunachal Pradesh',
+    '791': 'Arunachal Pradesh',
+    '792': 'Arunachal Pradesh',
+    '793': 'Meghalaya',
+    '794': 'Meghalaya',
+    '795': 'Manipur',
+    '796': 'Mizoram',
+    '797': 'Nagaland',
+    '798': 'Nagaland',
+    '799': 'Tripura',
+  };
   const prefix2 = cleaned.substring(0, 2);
-  const state = PIN_PREFIX_STATE[prefix2] || 'India';
+  const state = PIN_PREFIX3_STATE[prefix3] || PIN_PREFIX_STATE[prefix2] || 'India';
   return {
     pincode: cleaned,
     city: `District ${cleaned.substring(0, 3)}`,

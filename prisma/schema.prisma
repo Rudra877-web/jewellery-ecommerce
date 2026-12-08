@@ -199,6 +199,20 @@ model PincodeRule {
   @@index([isActive])
 }
 
+model StateRule {
+  id        String   @id @default(cuid())
+  state     String   @unique
+  type      String   @default("BLACKLIST") // BLACKLIST (Exclude State), ALLOWED (Permit State)
+  reason    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([state])
+  @@index([type])
+  @@index([isActive])
+}
+
 model Promotion {
   id              String    @id @default(cuid())
   title           String

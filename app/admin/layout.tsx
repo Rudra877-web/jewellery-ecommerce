@@ -79,7 +79,7 @@ export default function AdminLayout({
   const navLinks = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Catalog & Products', href: '/admin/products', icon: Gem },
-    { label: 'Pincode Blacklist', href: '/admin/pincodes', icon: ShieldAlert },
+    { label: 'Pincode & State Rules', href: '/admin/pincodes', icon: ShieldAlert },
     { label: 'Festival Promotions', href: '/admin/promotions', icon: Calendar },
     { label: 'AI Product Studio', href: '/admin/ai-studio', icon: Wand2 },
     { label: 'CSV Bulk Import', href: '/admin/import', icon: FileSpreadsheet },

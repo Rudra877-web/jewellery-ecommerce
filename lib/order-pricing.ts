@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { lookupPincode, statesMatch } from '@/lib/pincode';
 
 export interface PromoDiscountResult {
   valid: boolean;
@@ -54,33 +55,112 @@ export interface PincodeBlockStatus {
   reason?: string;
   city?: string | null;
   state?: string | null;
+  scope?: 'PINCODE' | 'STATE' | 'WHITELIST';
+  excludedState?: string | null;
 }
 
 /**
- * Checks whether a 6-digit pincode is blocked under active BLACKLIST / WHITELIST AdminSettings.
+ * Checks whether a 6-digit pincode (or its resolved/submitted state) is blocked
+ * under active BLACKLIST / WHITELIST AdminSettings, PincodeRule, and StateRule.
  */
-export async function checkPincodeBlockStatus(cleanPin: string): Promise<PincodeBlockStatus> {
+export async function checkPincodeBlockStatus(
+  cleanPin: string,
+  submittedState?: string | null,
+  preResolvedState?: string | null
+): Promise<PincodeBlockStatus> {
   try {
-    const [settings, pincodeRule] = await Promise.all([
+    const [settings, pincodeRule, activeStateRules] = await Promise.all([
       prisma.adminSettings.findUnique({ where: { id: 'default' } }),
       prisma.pincodeRule.findUnique({ where: { pincode: cleanPin } }),
+      prisma.stateRule.findMany({ where: { isActive: true } }),
     ]);
 
     const mode = settings?.pincodeMode || 'BLACKLIST';
 
-    if (mode === 'BLACKLIST' && pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
-      return {
-        blocked: true,
-        reason: pincodeRule.reason || 'Restricted delivery zone',
-        city: pincodeRule.city,
-        state: pincodeRule.state,
-      };
+    let resolvedState =
+      preResolvedState ||
+      (pincodeRule?.state && pincodeRule.state !== 'State' && pincodeRule.state !== 'India'
+        ? pincodeRule.state
+        : null);
+    if (!resolvedState && activeStateRules.length > 0 && cleanPin.length === 6) {
+      const loc = await lookupPincode(cleanPin);
+      resolvedState = loc?.state || null;
     }
 
-    if (mode === 'WHITELIST' && (!pincodeRule || pincodeRule.type !== 'ALLOWED' || !pincodeRule.isActive)) {
+    const matchedExcludedState = activeStateRules.find(
+      (r) =>
+        r.type === 'BLACKLIST' &&
+        (statesMatch(r.state, resolvedState) || statesMatch(r.state, submittedState))
+    );
+    const matchedAllowedState = activeStateRules.find(
+      (r) =>
+        r.type === 'ALLOWED' &&
+        (statesMatch(r.state, resolvedState) || statesMatch(r.state, submittedState))
+    );
+
+    if (mode === 'BLACKLIST') {
+      // 1. Explicit PIN blacklist
+      if (pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
+        return {
+          blocked: true,
+          scope: 'PINCODE',
+          reason: pincodeRule.reason || 'Restricted delivery zone',
+          city: pincodeRule.city,
+          state: pincodeRule.state || resolvedState,
+        };
+      }
+
+      // 2. Active State Exclusion (unless overridden by an explicit ALLOWED PIN rule)
+      const hasPinOverride = pincodeRule && pincodeRule.type === 'ALLOWED' && pincodeRule.isActive;
+      if (matchedExcludedState && !hasPinOverride) {
+        const reasonSuffix = matchedExcludedState.reason ? ` (${matchedExcludedState.reason})` : '';
+        return {
+          blocked: true,
+          scope: 'STATE',
+          excludedState: matchedExcludedState.state,
+          reason: `Shipping is excluded for state ${matchedExcludedState.state}${reasonSuffix}`,
+          state: matchedExcludedState.state,
+        };
+      }
+
+      return { blocked: false };
+    }
+
+    if (mode === 'WHITELIST') {
+      if (pincodeRule && pincodeRule.type === 'BLACKLIST' && pincodeRule.isActive) {
+        return {
+          blocked: true,
+          scope: 'PINCODE',
+          reason: pincodeRule.reason || 'Restricted delivery zone',
+          city: pincodeRule.city,
+          state: pincodeRule.state || resolvedState,
+        };
+      }
+
+      const isPinAllowed = pincodeRule && pincodeRule.type === 'ALLOWED' && pincodeRule.isActive;
+      if (isPinAllowed) {
+        return { blocked: false };
+      }
+
+      if (matchedExcludedState) {
+        const reasonSuffix = matchedExcludedState.reason ? ` (${matchedExcludedState.reason})` : '';
+        return {
+          blocked: true,
+          scope: 'STATE',
+          excludedState: matchedExcludedState.state,
+          reason: `Shipping is excluded for state ${matchedExcludedState.state}${reasonSuffix}`,
+          state: matchedExcludedState.state,
+        };
+      }
+
+      if (matchedAllowedState) {
+        return { blocked: false };
+      }
+
       return {
         blocked: true,
-        reason: 'This PIN code is outside our approved serviceable delivery network.',
+        scope: 'WHITELIST',
+        reason: 'This PIN code / state is outside our approved serviceable delivery network.',
       };
     }
 

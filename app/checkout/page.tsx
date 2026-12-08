@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useRouter } from 'next/navigation';
@@ -65,6 +65,7 @@ export default function CheckoutPage() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPercent: number; title: string } | null>(null);
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError] = useState('');
+  const lastAutoFillPinRef = useRef<string>('');
 
   // Online Payment Gateway Modal state
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -92,7 +93,7 @@ export default function CheckoutPage() {
     });
   }, [fetchUser]);
 
-  // Auto-fill City & State from 6-digit Indian PIN code & verify blacklist
+  // Auto-fill City & State from 6-digit Indian PIN code & verify blacklist / state exclusion
   useEffect(() => {
     const cleanPin = form.pincode.trim().replace(/\D/g, '');
     if (cleanPin.length === 6) {
@@ -100,7 +101,7 @@ export default function CheckoutPage() {
       fetch('/api/pincode/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pincode: cleanPin }),
+        body: JSON.stringify({ pincode: cleanPin, state: form.state }),
       })
         .then((res) => res.json())
         .then((data) => {
@@ -109,16 +110,23 @@ export default function CheckoutPage() {
               setPincodeBlocked(true);
               const reason = data.reason || data.error || 'Restricted delivery zone';
               setPincodeBlockReason(reason);
-              setErrorMessage(`Delivery is unserviceable to PIN code ${cleanPin}. ${reason}`);
+              setErrorMessage(
+                data.stateExcluded
+                  ? `Delivery is currently excluded for ${data.excludedState || data.state}. ${reason}`
+                  : `Delivery is unserviceable to PIN code ${cleanPin}. ${reason}`
+              );
             } else {
               setPincodeBlocked(false);
               setPincodeBlockReason('');
               setErrorMessage('');
-              setForm((prev) => ({
-                ...prev,
-                city: data.city || prev.city,
-                state: data.state || prev.state,
-              }));
+              if (lastAutoFillPinRef.current !== cleanPin) {
+                lastAutoFillPinRef.current = cleanPin;
+                setForm((prev) => ({
+                  ...prev,
+                  city: data.city || prev.city,
+                  state: data.state || prev.state,
+                }));
+              }
             }
           }
         })
@@ -128,7 +136,7 @@ export default function CheckoutPage() {
       setPincodeBlocked(false);
       setPincodeBlockReason('');
     }
-  }, [form.pincode]);
+  }, [form.pincode, form.state]);
 
   if (!isMounted) return null;
 

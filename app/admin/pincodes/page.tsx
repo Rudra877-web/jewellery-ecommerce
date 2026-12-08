@@ -13,11 +13,12 @@ import {
   AlertTriangle,
   Loader2,
   MapPin,
+  Map,
   RefreshCw,
   ToggleLeft,
   ToggleRight,
-  FileText,
 } from 'lucide-react';
+import { INDIAN_STATES_AND_UTS } from '@/lib/pincode';
 
 interface PincodeRule {
   id: string;
@@ -30,20 +31,41 @@ interface PincodeRule {
   createdAt: string;
 }
 
+interface StateRule {
+  id: string;
+  state: string;
+  type: string;
+  reason?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export default function AdminPincodesPage() {
   const [rules, setRules] = useState<PincodeRule[]>([]);
+  const [stateRules, setStateRules] = useState<StateRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<'BLACKLIST' | 'WHITELIST'>('BLACKLIST');
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('ALL');
 
-  // Single Add Form
+  // Rule Target Scope Toggle: Single PIN vs Entire State
+  const [ruleScope, setRuleScope] = useState<'PINCODE' | 'STATE'>('PINCODE');
+
+  // Single PIN Add Form
   const [newPin, setNewPin] = useState('');
   const [newCity, setNewCity] = useState('');
   const [newState, setNewState] = useState('');
   const [newType, setNewType] = useState('BLACKLIST');
   const [newReason, setNewReason] = useState('High return risk / courier non-serviceable');
   const [adding, setAdding] = useState(false);
+
+  // State Exclusion Add Form
+  const [selectedState, setSelectedState] = useState('');
+  const [multiStates, setMultiStates] = useState<string[]>([]);
+  const [showMultiStatePicker, setShowMultiStatePicker] = useState(false);
+  const [stateRuleType, setStateRuleType] = useState('BLACKLIST');
+  const [stateReason, setStateReason] = useState('Restricted courier coverage / state-wide shipping exclusion');
+  const [addingState, setAddingState] = useState(false);
 
   // Bulk Import Modal / State
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
@@ -66,6 +88,7 @@ export default function AdminPincodesPage() {
       const data = await res.json();
       if (data.success) {
         setRules(data.rules || []);
+        setStateRules(data.stateRules || []);
         if (data.mode) setMode(data.mode);
       }
     } catch {
@@ -148,6 +171,98 @@ export default function AdminPincodesPage() {
     }
   };
 
+  const toggleMultiState = (stateName: string) => {
+    setMultiStates((prev) =>
+      prev.includes(stateName) ? prev.filter((s) => s !== stateName) : [...prev, stateName]
+    );
+  };
+
+  const handleAddStateRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetStates = showMultiStatePicker
+      ? multiStates
+      : selectedState
+        ? [selectedState]
+        : [];
+
+    if (targetStates.length === 0) {
+      setError('Please select at least one Indian State or Union Territory.');
+      return;
+    }
+
+    setAddingState(true);
+    setMessage('');
+    setError('');
+
+    try {
+      const res = await fetch('/api/admin/pincodes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scope: 'STATE',
+          states: targetStates,
+          type: stateRuleType,
+          reason: stateReason.trim(),
+          isActive: true,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMessage(data.message || 'State exclusion rule saved.');
+        setSelectedState('');
+        setMultiStates([]);
+        setShowMultiStatePicker(false);
+        fetchRules();
+        setTimeout(() => setMessage(''), 4000);
+      } else {
+        setError(data.error || 'Failed to save state rule');
+      }
+    } catch {
+      setError('Network error saving state rule');
+    } finally {
+      setAddingState(false);
+    }
+  };
+
+  const handleToggleStateStatus = async (rule: StateRule) => {
+    try {
+      const res = await fetch('/api/admin/pincodes', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'STATE', id: rule.id, isActive: !rule.isActive }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setStateRules((prev) =>
+          prev.map((r) => (r.id === rule.id ? { ...r, isActive: !r.isActive } : r))
+        );
+      }
+    } catch {
+      setError('Failed to toggle state rule status');
+    }
+  };
+
+  const handleDeleteStateRule = async (id: string, stateName: string) => {
+    if (!confirm(`Are you sure you want to remove state rule for "${stateName}"?`)) return;
+
+    try {
+      const res = await fetch(`/api/admin/pincodes?scope=STATE&id=${id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setStateRules((prev) => prev.filter((r) => r.id !== id));
+        setMessage(`State rule for ${stateName} deleted.`);
+        setTimeout(() => setMessage(''), 3000);
+      } else {
+        setError(data.error || 'Failed to delete state rule');
+      }
+    } catch {
+      setError('Network error deleting state rule');
+    }
+  };
+
   const handleToggleStatus = async (rule: PincodeRule) => {
     try {
       const res = await fetch('/api/admin/pincodes', {
@@ -227,20 +342,22 @@ export default function AdminPincodesPage() {
   };
 
   const handleExportCSV = () => {
-    if (rules.length === 0) {
-      alert('No pincode rules to export.');
+    if (rules.length === 0 && stateRules.length === 0) {
+      alert('No pincode or state rules to export.');
       return;
     }
 
-    const headers = 'PIN Code,City,State,Type,Reason,Is Active,Created At\n';
-    const rows = rules
-      .map(
-        (r) =>
-          `"${r.pincode}","${r.city || ''}","${r.state || ''}","${r.type}","${(r.reason || '').replace(/"/g, '""')}",${r.isActive},"${r.createdAt}"`
-      )
-      .join('\n');
+    const headers = 'Scope,PIN Code,City,State,Type,Reason,Is Active,Created At\n';
+    const stateRows = stateRules.map(
+      (r) =>
+        `"STATE","","","${r.state}","${r.type}","${(r.reason || '').replace(/"/g, '""')}",${r.isActive},"${r.createdAt}"`
+    );
+    const pinRows = rules.map(
+      (r) =>
+        `"PINCODE","${r.pincode}","${r.city || ''}","${r.state || ''}","${r.type}","${(r.reason || '').replace(/"/g, '""')}",${r.isActive},"${r.createdAt}"`
+    );
 
-    const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([headers + [...stateRows, ...pinRows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -280,10 +397,10 @@ export default function AdminPincodesPage() {
             Logistics & Fraud Prevention
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 mt-1">
-            Zip Code Blacklist & Allowed Delivery Manager
+            Zip Code &amp; State Exclusion Delivery Manager
           </h1>
           <p className="text-xs text-stone-500 mt-1">
-            Blacklist risky PIN codes to prevent shipping & COD exceptions, or enforce an allowed delivery list.
+            Exclude entire states or specific risky PIN codes to block shipping &amp; COD exceptions, or enforce an allowed delivery list.
           </p>
         </div>
 
@@ -338,8 +455,8 @@ export default function AdminPincodesPage() {
           </div>
           <p className="text-xs text-stone-300 max-w-2xl">
             {mode === 'BLACKLIST'
-              ? 'Deliveries are permitted to all PIN codes in India EXCEPT those registered in the Blacklist below. (Recommended for active e-commerce).'
-              : 'Deliveries are strictly restricted ONLY to pre-approved ALLOWED PIN codes. All other Indian pincodes will be blocked.'}
+              ? 'Deliveries are permitted across India EXCEPT for PIN codes in the Blacklist and any Excluded States below. (Recommended for active e-commerce).'
+              : 'Deliveries are strictly restricted ONLY to pre-approved ALLOWED PIN codes or ALLOWED States. All other PIN codes & excluded states will be blocked.'}
           </p>
         </div>
 
@@ -363,79 +480,333 @@ export default function AdminPincodesPage() {
         </div>
       </div>
 
-      {/* Add Single Pincode Form */}
+      {/* Add Delivery Rule Card (PIN Code OR State Exclusion) */}
       <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
-        <h3 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2 border-b border-stone-100 pb-3">
-          <Plus className="w-4 h-4 text-[#D4AF37]" />
-          Add Single PIN Code Rule
-        </h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
+          <h3 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+            <Plus className="w-4 h-4 text-[#D4AF37]" />
+            {ruleScope === 'PINCODE' ? 'Add Single PIN Code Rule' : 'Add State Exclusion / State Rule'}
+          </h3>
 
-        <form onSubmit={handleAddSingle} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          <div>
-            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-              PIN Code (6 digits) *
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={6}
-              placeholder="e.g. 383205"
-              value={newPin}
-              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-semibold"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-              City (Auto-resolved if empty)
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Sabarkantha"
-              value={newCity}
-              onChange={(e) => setNewCity(e.target.value)}
-              className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-              Rule Type
-            </label>
-            <select
-              value={newType}
-              onChange={(e) => setNewType(e.target.value)}
-              className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white"
-            >
-              <option value="BLACKLIST">BLACKLIST (Block Shipping)</option>
-              <option value="ALLOWED">ALLOWED (Permit Shipping)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-              Reason / Notes
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. High COD RTO / Remote area"
-              value={newReason}
-              onChange={(e) => setNewReason(e.target.value)}
-              className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
-            />
-          </div>
-
-          <div className="flex items-end">
+          {/* Rule Type Scope Switcher */}
+          <div className="inline-flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 self-start sm:self-auto">
             <button
-              type="submit"
-              disabled={adding || newPin.length !== 6}
-              className="w-full py-2.5 px-4 bg-[#D4AF37] hover:bg-[#B38F24] text-stone-950 font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow disabled:opacity-40"
+              type="button"
+              onClick={() => setRuleScope('PINCODE')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                ruleScope === 'PINCODE'
+                  ? 'bg-stone-900 text-[#E6CA65] shadow-sm'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
             >
-              {adding ? 'Adding...' : 'Save Rule'}
+              <MapPin className="w-3.5 h-3.5" />
+              <span>By PIN Code</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRuleScope('STATE')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                ruleScope === 'STATE'
+                  ? 'bg-rose-700 text-white shadow-sm'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Map className="w-3.5 h-3.5" />
+              <span>By State Exclusion</span>
             </button>
           </div>
-        </form>
+        </div>
+
+        {ruleScope === 'PINCODE' ? (
+          <form onSubmit={handleAddSingle} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                PIN Code (6 digits) *
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                placeholder="e.g. 383205"
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] font-semibold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                City (Auto-resolved if empty)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Sabarkantha"
+                value={newCity}
+                onChange={(e) => setNewCity(e.target.value)}
+                className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                Rule Type
+              </label>
+              <select
+                value={newType}
+                onChange={(e) => setNewType(e.target.value)}
+                className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white"
+              >
+                <option value="BLACKLIST">BLACKLIST (Block Shipping)</option>
+                <option value="ALLOWED">ALLOWED (Permit Shipping)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                Reason / Notes
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. High COD RTO / Remote area"
+                value={newReason}
+                onChange={(e) => setNewReason(e.target.value)}
+                className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
+              />
+            </div>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={adding || newPin.length !== 6}
+                className="w-full py-2.5 px-4 bg-[#D4AF37] hover:bg-[#B38F24] text-stone-950 font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow disabled:opacity-40"
+              >
+                {adding ? 'Adding...' : 'Save Rule'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleAddStateRule} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-semibold text-stone-700">
+                    State / Union Territory *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowMultiStatePicker((v) => !v)}
+                    className="text-[10.5px] font-semibold text-[#9A7B1C] hover:underline"
+                  >
+                    {showMultiStatePicker ? 'Single Dropdown' : 'Select Multiple'}
+                  </button>
+                </div>
+
+                {!showMultiStatePicker ? (
+                  <select
+                    value={selectedState}
+                    onChange={(e) => setSelectedState(e.target.value)}
+                    className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white font-medium"
+                  >
+                    <option value="">-- Choose State / UT --</option>
+                    {INDIAN_STATES_AND_UTS.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="text-xs py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50/60 text-amber-900 font-semibold">
+                    {multiStates.length === 0
+                      ? 'Pick states from grid below'
+                      : `${multiStates.length} state(s) selected`}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  State Rule Type
+                </label>
+                <select
+                  value={stateRuleType}
+                  onChange={(e) => setStateRuleType(e.target.value)}
+                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37] bg-white"
+                >
+                  <option value="BLACKLIST">EXCLUDE STATE (Block All Shipping)</option>
+                  <option value="ALLOWED">ALLOW STATE (Whitelist State)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  Exclusion Reason / Notes
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Long transit delay / high RTO"
+                  value={stateReason}
+                  onChange={(e) => setStateReason(e.target.value)}
+                  className="w-full text-xs py-2.5 px-3 rounded-xl border border-stone-300 focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={
+                    addingState ||
+                    (!showMultiStatePicker && !selectedState) ||
+                    (showMultiStatePicker && multiStates.length === 0)
+                  }
+                  className="w-full py-2.5 px-4 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow disabled:opacity-40"
+                >
+                  {addingState ? 'Saving...' : 'Save State Rule'}
+                </button>
+              </div>
+            </div>
+
+            {showMultiStatePicker && (
+              <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-stone-600">
+                  <span className="font-semibold">Click states below to select / deselect multiple:</span>
+                  {multiStates.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMultiStates([])}
+                      className="text-rose-600 hover:underline font-semibold"
+                    >
+                      Clear ({multiStates.length})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-1">
+                  {INDIAN_STATES_AND_UTS.map((st) => {
+                    const checked = multiStates.includes(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => toggleMultiState(st)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                          checked
+                            ? 'bg-rose-700 text-white border-rose-700'
+                            : 'bg-white text-stone-700 border-stone-300 hover:border-[#D4AF37]'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <p className="text-[11px] text-stone-500">
+              Any customer checking a PIN code or entering an address in an <strong>Excluded State</strong> will be blocked at Product Delivery Check, Checkout, COD, and Online Payment unless overridden by a specific <strong>ALLOWED</strong> PIN code rule.
+            </p>
+          </form>
+        )}
+      </div>
+
+      {/* State Exclusion Rules Section */}
+      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
+          <div>
+            <h3 className="font-serif text-base font-bold text-stone-900 flex items-center gap-2">
+              <Map className="w-4 h-4 text-rose-600" />
+              State Exclusion &amp; State-Level Delivery Rules ({stateRules.length})
+            </h3>
+            <p className="text-[11px] text-stone-500">
+              Blocks or allows all PIN codes belonging to the listed Indian States &amp; Union Territories.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRuleScope('STATE')}
+            className="text-xs font-semibold text-rose-700 hover:text-rose-900 border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition-colors self-start sm:self-auto"
+          >
+            + Add State Exclusion
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="py-4 text-center text-xs text-stone-400">Loading state rules...</div>
+        ) : stateRules.length === 0 ? (
+          <div className="py-4 px-3 rounded-xl bg-stone-50 border border-dashed border-stone-200 text-xs text-stone-500 flex items-center justify-between">
+            <span>No state exclusions configured yet. All Indian states follow individual PIN code rules above.</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {stateRules.map((stRule) => (
+              <div
+                key={stRule.id}
+                className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 transition-all ${
+                  stRule.isActive
+                    ? stRule.type === 'BLACKLIST'
+                      ? 'bg-rose-50/40 border-rose-200'
+                      : 'bg-emerald-50/40 border-emerald-200'
+                    : 'bg-stone-50 border-stone-200 opacity-70'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-stone-900 text-xs flex items-center gap-1.5">
+                      <ShieldAlert
+                        className={`w-3.5 h-3.5 ${
+                          stRule.type === 'BLACKLIST' ? 'text-rose-600' : 'text-emerald-600'
+                        }`}
+                      />
+                      <span>{stRule.state}</span>
+                    </div>
+                    <p className="text-[11px] text-stone-600 mt-1 line-clamp-2">
+                      {stRule.reason || (stRule.type === 'BLACKLIST' ? 'State-wide shipping excluded' : 'State permitted')}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                      stRule.type === 'BLACKLIST'
+                        ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                        : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    }`}
+                  >
+                    {stRule.type === 'BLACKLIST' ? 'EXCLUDED' : 'ALLOWED'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-stone-200/70">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStateStatus(stRule)}
+                    className={`flex items-center gap-1 text-[11px] font-semibold ${
+                      stRule.isActive ? 'text-emerald-700' : 'text-stone-400'
+                    }`}
+                  >
+                    {stRule.isActive ? (
+                      <>
+                        <ToggleRight className="w-4 h-4 text-emerald-600" />
+                        <span>Active</span>
+                      </>
+                    ) : (
+                      <>
+                        <ToggleLeft className="w-4 h-4 text-stone-400" />
+                        <span>Disabled</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStateRule(stRule.id, stRule.state)}
+                    className="p-1 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                    title="Delete state rule"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Rules Table with Search & Filter */}
