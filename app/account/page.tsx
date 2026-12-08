@@ -23,6 +23,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useCustomerStore } from '@/lib/customer-store';
 import { FALLBACK_JEWELLERY_IMAGE, handleImageError } from '@/lib/image-fallback';
+import { getCustomerStatusMeta, getCustomerStepIndex } from '@/lib/order-status';
 
 interface OrderItem {
   id: string;
@@ -33,6 +34,10 @@ interface OrderItem {
   image?: string | null;
   metal?: string | null;
   purity?: string | null;
+  dispatchCity?: string | null;
+  trackingNumber?: string | null;
+  courierName?: string | null;
+  trackingUrl?: string | null;
 }
 
 interface OrderRecord {
@@ -40,6 +45,7 @@ interface OrderRecord {
   orderNumber: string;
   totalAmount: number;
   orderStatus: string;
+  customerNote?: string | null;
   paymentStatus: string;
   paymentMethod: string;
   createdAt: string;
@@ -272,9 +278,16 @@ export default function AccountPage() {
                       {/* Order top bar */}
                       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-100">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-sm font-bold text-stone-900">
                               #{ord.orderNumber}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                                getCustomerStatusMeta(ord.orderStatus).colorClass
+                              }`}
+                            >
+                              {getCustomerStatusMeta(ord.orderStatus).label}
                             </span>
                             <span
                               className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
@@ -309,6 +322,52 @@ export default function AccountPage() {
                         </div>
                       </div>
 
+                      {/* Customer Order Progress Stepper */}
+                      {(() => {
+                        const hasTracking = Boolean(
+                          ord.awbCode || ord.items.some((i) => Boolean(i.trackingNumber))
+                        );
+                        const stepIdx = getCustomerStepIndex(ord.orderStatus, hasTracking);
+                        const progressLabels = ['Placed', 'Confirmed', 'Crafting', 'Packed', 'Shipped', 'Out', 'Delivered'];
+                        if (stepIdx === -1) {
+                          return (
+                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+                              Order Cancelled{ord.customerNote ? `: ${ord.customerNote}` : '.'}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="space-y-2 bg-stone-50/70 border border-stone-100 rounded-xl p-3">
+                            <div className="grid grid-cols-7 gap-1">
+                              {progressLabels.map((lbl, idx) => {
+                                const done = idx + 1 <= stepIdx;
+                                return (
+                                  <div key={lbl} className="text-center">
+                                    <div
+                                      className={`h-1.5 rounded-full mb-1 ${
+                                        done ? 'bg-[#D4AF37]' : 'bg-stone-200'
+                                      }`}
+                                    />
+                                    <span
+                                      className={`text-[9.5px] font-semibold block truncate ${
+                                        done ? 'text-stone-900' : 'text-stone-400'
+                                      }`}
+                                    >
+                                      {lbl}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {ord.customerNote && (
+                              <p className="text-[11px] text-stone-600 pt-1 border-t border-stone-200/70">
+                                <strong className="text-stone-800">Update:</strong> {ord.customerNote}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       {/* Items */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {ord.items.map((it) => (
@@ -329,28 +388,64 @@ export default function AccountPage() {
                               <p className="text-[10px] text-stone-500">
                                 Qty: {it.quantity} • ₹{it.price.toLocaleString('en-IN')}
                               </p>
+                              {(it.dispatchCity || it.trackingNumber) && (
+                                <p className="text-[10px] text-emerald-700 font-medium mt-0.5 truncate">
+                                  {it.dispatchCity ? `From ${it.dispatchCity}` : 'Shipment'}
+                                  {it.trackingNumber ? ` • Track: ${it.trackingNumber}` : ''}
+                                </p>
+                              )}
                             </div>
                           </div>
                         ))}
                       </div>
 
-                      {/* Logistics Tracking Info if available */}
-                      {ord.awbCode && (
-                        <div className="flex items-center justify-between text-xs p-3 rounded-xl bg-[#FAF8F5] border border-[#D4AF37]/30 text-stone-700">
-                          <span className="flex items-center gap-2">
-                            <Truck className="w-4 h-4 text-[#D4AF37]" />
-                            <span>Courier: <strong>{ord.courierName || 'Blue Dart Express'}</strong> | AWB: <code className="font-mono">{ord.awbCode}</code></span>
-                          </span>
-                          {ord.trackingUrl && (
-                            <a
-                              href={ord.trackingUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[#9A7B1C] font-semibold flex items-center gap-1 hover:underline"
-                            >
-                              Live Tracking <ExternalLink className="w-3 h-3" />
-                            </a>
+                      {/* Logistics Tracking Info (Main + Product-City Shipments) */}
+                      {(ord.awbCode || ord.items.some((i) => i.trackingNumber)) && (
+                        <div className="space-y-2">
+                          {ord.awbCode && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs p-3 rounded-xl bg-[#FAF8F5] border border-[#D4AF37]/30 text-stone-700">
+                              <span className="flex items-center gap-2">
+                                <Truck className="w-4 h-4 text-[#D4AF37]" />
+                                <span>Courier: <strong>{ord.courierName || 'Blue Dart Express'}</strong> | AWB: <code className="font-mono">{ord.awbCode}</code></span>
+                              </span>
+                              {ord.trackingUrl && (
+                                <a
+                                  href={ord.trackingUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[#9A7B1C] font-semibold flex items-center gap-1 hover:underline"
+                                >
+                                  Live Tracking <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
                           )}
+
+                          {ord.items
+                            .filter((i) => i.trackingNumber && i.trackingNumber !== ord.awbCode)
+                            .map((i) => (
+                              <div
+                                key={`${i.id}-track`}
+                                className="flex flex-wrap items-center justify-between gap-2 text-[11px] p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-emerald-900"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <Truck className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>
+                                    {i.dispatchCity ? <strong>From {i.dispatchCity}</strong> : 'Hub Dispatch'} ({i.courierName || 'Courier'}) • Tracking: <code className="font-mono font-bold">{i.trackingNumber}</code>
+                                  </span>
+                                </span>
+                                {i.trackingUrl && (
+                                  <a
+                                    href={i.trackingUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-emerald-800 font-semibold flex items-center gap-1 hover:underline"
+                                  >
+                                    Track Package <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
                         </div>
                       )}
                     </div>

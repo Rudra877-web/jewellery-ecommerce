@@ -48,6 +48,7 @@ model Product {
   groupId      String?     // Group ID to link variant products together
   isClearance  Boolean     @default(false)
   clearancePrice Float?
+  dispatchCity String?     // Product origin / warehouse city (e.g. Ahmedabad, Jaipur, Surat)
   orderItems   OrderItem[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -114,7 +115,11 @@ model Order {
   paymentStatus     String      @default("PENDING") // PENDING, PAID, FAILED
   razorpayOrderId   String?
   razorpayPaymentId String?
-  orderStatus       String      @default("PLACED") // PLACED, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED
+  orderStatus       String      @default("CONFIRMED") // PLACED, CONFIRMED, PROCESSING, PACKED, SHIPPED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
+  customerNote      String?     // Customer-visible progress message
+  internalStatus    String      @default("PENDING_REVIEW") // PENDING_REVIEW, QUALITY_CHECK, PACKING, READY_FOR_DISPATCH, DISPATCHED, ON_HOLD, COMPLETED, RTO_ISSUE
+  internalNote      String?     // Private internal staff remarks (never sent to customer/public tracking)
+  statusHistory     String?     // JSON array of status & tracking progress updates
 
   // Shiprocket Logistics details
   shiprocketOrderId String?
@@ -154,11 +159,16 @@ model OrderItem {
   image     String?
   metal     String?
   purity    String?
-  size      String?
-  color     String?
+  size           String?
+  color          String?
+  dispatchCity   String?  // Product hub/dispatch city for multi-city fulfillment
+  trackingNumber String?  // Shipment tracking / AWB number for this product city
+  courierName    String?  // Courier handling this city shipment
+  trackingUrl    String?  // Direct courier tracking link
 
   @@index([orderId])
   @@index([productId])
+  @@index([trackingNumber])
 }
 
 model SyncConfig {

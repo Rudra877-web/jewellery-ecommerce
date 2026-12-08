@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ProductData, CategoryData } from '@/types/jewellery';
 import { handleImageError, FALLBACK_JEWELLERY_IMAGE } from '@/lib/image-fallback';
+import { PRODUCT_HUB_CITIES } from '@/lib/order-status';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<ProductData[]>([]);
@@ -46,6 +47,7 @@ export default function AdminProductsPage() {
     groupId: '',
     isClearance: false,
     clearancePrice: '',
+    dispatchCity: '',
   });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -139,6 +141,7 @@ export default function AdminProductsPage() {
           groupId: '',
           isClearance: false,
           clearancePrice: '',
+          dispatchCity: '',
         });
       } else {
         alert(data.error || 'Failed to create product');
@@ -255,7 +258,9 @@ export default function AdminProductsPage() {
                         />
                         <div className="max-w-xs">
                           <div className="font-semibold text-stone-900 truncate">{p.name}</div>
-                          <div className="text-[11px] text-stone-400">{p.stone} • {p.weightGrams}g</div>
+                          <div className="text-[11px] text-stone-400">
+                            {p.stone} • {p.weightGrams}g{p.dispatchCity ? ` • Hub: ${p.dispatchCity}` : ''}
+                          </div>
                         </div>
                       </td>
                       <td className="p-4 font-mono font-bold text-stone-800">{p.sku}</td>
@@ -503,6 +508,23 @@ export default function AdminProductsPage() {
                     onChange={(e) => setForm({ ...form, weightGrams: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-stone-300"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-stone-700 mb-1">Product Dispatch City (Optional)</label>
+                  <input
+                    type="text"
+                    list="product-hub-cities"
+                    placeholder="e.g. Ahmedabad, Jaipur, Surat"
+                    value={form.dispatchCity}
+                    onChange={(e) => setForm({ ...form, dispatchCity: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-stone-300"
+                  />
+                  <datalist id="product-hub-cities">
+                    {PRODUCT_HUB_CITIES.map((city) => (
+                      <option key={city} value={city} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div className="sm:col-span-2">

@@ -16,6 +16,7 @@ import {
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { handleImageError, FALLBACK_JEWELLERY_IMAGE } from '@/lib/image-fallback';
+import { getCustomerStepIndex, getCustomerStatusMeta, StatusHistoryEntry } from '@/lib/order-status';
 
 interface TrackedOrder {
   orderNumber: string;
@@ -25,10 +26,12 @@ interface TrackedOrder {
   pincode: string;
   totalAmount: number;
   orderStatus: string;
+  customerNote?: string;
   courierName?: string;
   awbCode?: string;
   shiprocketOrderId?: string;
   trackingUrl?: string;
+  customerHistory?: StatusHistoryEntry[];
   createdAt: string;
   items: Array<{
     name: string;
@@ -36,6 +39,10 @@ interface TrackedOrder {
     quantity: number;
     price: number;
     image?: string;
+    dispatchCity?: string;
+    trackingNumber?: string;
+    courierName?: string;
+    trackingUrl?: string;
   }>;
 }
 
@@ -80,13 +87,19 @@ function TrackOrderContent() {
     performLookup(query);
   };
 
-  // Steps calculation
+  // Steps calculation mapped cleanly to customer order status
+  const hasAnyTracking = Boolean(
+    order?.awbCode || order?.items?.some((it) => Boolean(it.trackingNumber))
+  );
+  const currentStepIdx = getCustomerStepIndex(order?.orderStatus, hasAnyTracking);
   const steps = [
-    { label: 'Order Placed', done: true },
-    { label: 'Artisan Verification', done: true },
-    { label: 'Shiprocket Dispatched', done: Boolean(order?.awbCode) },
-    { label: 'In Transit (Blue Dart)', done: Boolean(order?.awbCode) },
-    { label: 'Delivered', done: order?.orderStatus === 'DELIVERED' },
+    { label: 'Order Placed', done: currentStepIdx >= 1 },
+    { label: 'Confirmed', done: currentStepIdx >= 2 },
+    { label: 'Crafting / QC', done: currentStepIdx >= 3 },
+    { label: 'Packed', done: currentStepIdx >= 4 },
+    { label: 'Shipped', done: currentStepIdx >= 5 },
+    { label: 'Out for Delivery', done: currentStepIdx >= 6 },
+    { label: 'Delivered', done: currentStepIdx >= 7 },
   ];
 
   return (
@@ -153,31 +166,46 @@ function TrackOrderContent() {
             </div>
 
             {/* Visual Tracking Stepper */}
-            <div className="py-4">
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {steps.map((st, i) => (
-                  <div key={i} className="flex flex-col items-center text-center space-y-2">
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                        st.done
-                          ? 'bg-[#D4AF37] text-stone-950 shadow-md ring-4 ring-[#D4AF37]/20'
-                          : 'bg-stone-100 text-stone-400 border border-stone-200'
-                      }`}
-                    >
-                      {st.done ? <CheckCircle className="w-5 h-5" /> : i + 1}
+            <div className="py-4 space-y-4">
+              {currentStepIdx === -1 ? (
+                <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <span>
+                    This order has been cancelled{order.customerNote ? `: ${order.customerNote}` : '.'}
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-7 gap-3">
+                  {steps.map((st, i) => (
+                    <div key={i} className="flex flex-col items-center text-center space-y-2">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                          st.done
+                            ? 'bg-[#D4AF37] text-stone-950 shadow-md ring-4 ring-[#D4AF37]/20'
+                            : 'bg-stone-100 text-stone-400 border border-stone-200'
+                        }`}
+                      >
+                        {st.done ? <CheckCircle className="w-5 h-5" /> : i + 1}
+                      </div>
+                      <span className={`text-[11px] font-medium ${st.done ? 'text-stone-900' : 'text-stone-400'}`}>
+                        {st.label}
+                      </span>
                     </div>
-                    <span className={`text-[11px] font-medium ${st.done ? 'text-stone-900' : 'text-stone-400'}`}>
-                      {st.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
+
+              {order.customerNote && currentStepIdx !== -1 && (
+                <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#D4AF37]/30 text-xs text-stone-700">
+                  <strong className="text-stone-900">Order Progress Note:</strong> {order.customerNote}
+                </div>
+              )}
             </div>
 
             {/* Shipment Attributes */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-stone-50 rounded-xl text-xs text-stone-600 border border-stone-200/60">
               <div>
-                <span className="text-stone-500 block text-[10px] uppercase">Blue Dart AWB</span>
+                <span className="text-stone-500 block text-[10px] uppercase">Tracking / AWB</span>
                 <span className="font-mono font-bold text-stone-900">{order.awbCode || 'Pending Assignment'}</span>
               </div>
               <div>
@@ -186,9 +214,75 @@ function TrackOrderContent() {
               </div>
               <div>
                 <span className="text-stone-500 block text-[10px] uppercase">Status</span>
-                <span className="text-emerald-700 font-bold uppercase tracking-wider">{order.orderStatus}</span>
+                <span className="text-emerald-700 font-bold uppercase tracking-wider">
+                  {getCustomerStatusMeta(order.orderStatus).label}
+                </span>
               </div>
             </div>
+
+            {/* Product-City Shipment Tracking Breakdown */}
+            {order.items.some((it) => it.dispatchCity || it.trackingNumber) && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
+                  Shipment Tracking by Dispatch City
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {order.items
+                    .filter((it) => it.dispatchCity || it.trackingNumber)
+                    .map((it, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="font-semibold text-stone-900">{it.name}</div>
+                          <div className="text-[11px] text-stone-600 mt-0.5">
+                            {it.dispatchCity ? `Dispatched from ${it.dispatchCity}` : 'Dispatch Hub'} •{' '}
+                            {it.courierName || 'Courier'}
+                          </div>
+                          {it.trackingNumber && (
+                            <div className="text-[11px] font-mono font-bold text-emerald-800 mt-0.5">
+                              Tracking: {it.trackingNumber}
+                            </div>
+                          )}
+                        </div>
+                        {it.trackingUrl && (
+                          <a
+                            href={it.trackingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-semibold text-[11px] hover:bg-emerald-100 shrink-0"
+                          >
+                            Track
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Progress History */}
+            {order.customerHistory && order.customerHistory.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-stone-100">
+                <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
+                  Recent Progress Updates
+                </h4>
+                <div className="space-y-1.5">
+                  {order.customerHistory.slice(0, 6).map((entry, idx) => (
+                    <div key={idx} className="text-[11px] text-stone-600 flex items-start gap-2">
+                      <span className="font-mono text-stone-400 shrink-0">
+                        {new Date(entry.timestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      </span>
+                      <span>
+                        <strong className="text-stone-800">{entry.status}</strong>
+                        {entry.note ? ` — ${entry.note}` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Item List */}
             <div className="pt-2">

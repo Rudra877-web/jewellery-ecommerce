@@ -4,6 +4,7 @@ import { createShiprocketOrder } from '@/lib/shiprocket';
 import { sendOwnerOrderWhatsAppNotification } from '@/lib/whatsapp';
 import { getCustomerSession } from '@/lib/customer-auth';
 import { validatePromoDiscount, checkPincodeBlockStatus } from '@/lib/order-pricing';
+import { appendStatusHistory } from '@/lib/order-status';
 
 export async function POST(req: NextRequest) {
   try {
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
       purity: string;
       size?: string | null;
       color?: string | null;
+      dispatchCity?: string | null;
     }> = [];
 
     for (const item of items) {
@@ -91,6 +93,7 @@ export async function POST(req: NextRequest) {
         purity: dbProd.purity,
         size: item.size || null,
         color: item.color || null,
+        dispatchCity: dbProd.dispatchCity || null,
       });
     }
 
@@ -125,6 +128,15 @@ export async function POST(req: NextRequest) {
         paymentMethod: isCod ? 'COD' : 'RAZORPAY',
         paymentStatus,
         orderStatus: 'CONFIRMED',
+        internalStatus: 'PENDING_REVIEW',
+        statusHistory: appendStatusHistory(null, [
+          {
+            timestamp: new Date().toISOString(),
+            scope: 'CUSTOMER',
+            status: 'CONFIRMED',
+            note: isCod ? 'Order placed & confirmed (Cash on Delivery).' : 'Order confirmed.',
+          },
+        ]),
         items: {
           create: validatedItems.map((vi) => ({
             productId: vi.productId,
@@ -137,6 +149,7 @@ export async function POST(req: NextRequest) {
             purity: vi.purity,
             size: vi.size,
             color: vi.color,
+            dispatchCity: vi.dispatchCity,
           })),
         },
       },

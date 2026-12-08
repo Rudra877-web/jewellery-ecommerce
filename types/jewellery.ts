@@ -35,6 +35,7 @@ export interface ProductData {
   groupId?: string | null;
   isClearance?: boolean;
   clearancePrice?: number | null;
+  dispatchCity?: string | null;
   createdAt?: string | Date;
 }
 

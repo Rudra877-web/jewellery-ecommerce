@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
       groupId,
       isClearance,
       clearancePrice,
+      dispatchCity,
     } = body;
 
     if (!sku || !name || !categoryId || !price) {
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest) {
         groupId: groupId?.trim() || null,
         isClearance: Boolean(isClearance),
         clearancePrice: clearancePrice ? parseFloat(clearancePrice) : null,
+        dispatchCity: dispatchCity?.trim() || null,
       },
     });
 
@@ -115,11 +117,12 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Admin session required' }, { status: 401 });
     }
 
-    const { id, isBestseller, status } = await req.json();
+    const { id, isBestseller, status, dispatchCity } = await req.json();
 
     const data: Record<string, unknown> = {};
     if (typeof isBestseller === 'boolean') data.isBestseller = isBestseller;
     if (typeof status === 'string') data.status = status;
+    if (dispatchCity !== undefined) data.dispatchCity = typeof dispatchCity === 'string' ? dispatchCity.trim() || null : null;
 
     const updated = await prisma.product.update({
       where: { id },

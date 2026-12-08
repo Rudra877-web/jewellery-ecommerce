@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCustomerSession } from '@/lib/customer-auth';
 import prisma from '@/lib/prisma';
+import { filterCustomerHistory } from '@/lib/order-status';
 
 export async function GET() {
   try {
@@ -25,9 +26,15 @@ export async function GET() {
       },
     });
 
+    // Omit internal staff fields from customer payload
+    const sanitizedOrders = orders.map(({ internalStatus: _is, internalNote: _in, statusHistory, ...rest }) => ({
+      ...rest,
+      customerHistory: filterCustomerHistory(statusHistory),
+    }));
+
     return NextResponse.json({
       success: true,
-      orders,
+      orders: sanitizedOrders,
     });
   } catch (err: unknown) {
     console.error('[Customer Orders Error]:', err);
