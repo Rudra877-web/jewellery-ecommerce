@@ -39,24 +39,26 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
     notFound();
   }
 
-  const ownerPhone = settings?.ownerWhatsappNumber || '6352273970';
-  const whatsAppDirectUrl = generateOrderWhatsAppLink(ownerPhone, {
-    orderNumber: order.orderNumber,
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    totalAmount: order.totalAmount,
-    paymentMethod: order.paymentMethod,
-    shippingAddress: order.shippingAddress,
-    city: order.city,
-    state: order.state,
-    pincode: order.pincode,
-    items: order.items.map((i) => ({
-      name: i.name,
-      sku: i.sku,
-      quantity: i.quantity,
-      price: i.price,
-    })),
-  });
+  const ownerPhone = (settings?.ownerWhatsappNumber || '').trim();
+  const whatsAppDirectUrl = ownerPhone
+    ? generateOrderWhatsAppLink(ownerPhone, {
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        totalAmount: order.totalAmount,
+        paymentMethod: order.paymentMethod,
+        shippingAddress: order.shippingAddress,
+        city: order.city,
+        state: order.state,
+        pincode: order.pincode,
+        items: order.items.map((i) => ({
+          name: i.name,
+          sku: i.sku,
+          quantity: i.quantity,
+          price: i.price,
+        })),
+      })
+    : '';
 
   return (
     <div className="flex flex-col min-h-screen bg-[#FAF9F6]">
@@ -123,42 +125,70 @@ export default async function OrderSuccessPage({ params }: OrderSuccessPageProps
             </div>
           </div>
 
-          {/* WhatsApp Owner Alert Card */}
-          <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-                <span className="text-xs font-semibold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-emerald-600" />
-                  WhatsApp Concierge
-                </span>
-                <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Active
-                </span>
+          {/* WhatsApp Owner Alert Card (shown if configured; safely skipped if omitted) */}
+          {ownerPhone ? (
+            <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                  <span className="text-xs font-semibold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-emerald-600" />
+                    WhatsApp Concierge
+                  </span>
+                  <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Active
+                  </span>
+                </div>
+
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  Connect directly with our concierge on WhatsApp for order confirmation, Anti-Tarnish care guide, invoice copy, or custom sizing requests.
+                </p>
+
+                <div className="p-3 bg-stone-50 rounded-lg text-[11px] text-stone-600 space-y-1 border border-stone-100">
+                  <div>Store Owner WhatsApp: <strong className="text-stone-900 font-mono">{ownerPhone}</strong></div>
+                  <div>Status: <span className="text-emerald-700 font-medium">Ready to chat &amp; send order summary</span></div>
+                </div>
               </div>
 
-              <p className="text-xs text-stone-600 leading-relaxed">
-                Connect directly with our concierge on WhatsApp for order confirmation, Anti-Tarnish care guide, invoice copy, or custom sizing requests.
-              </p>
-
-              <div className="p-3 bg-stone-50 rounded-lg text-[11px] text-stone-600 space-y-1 border border-stone-100">
-                <div>Store Owner WhatsApp: <strong className="text-stone-900 font-mono">+91 {ownerPhone}</strong></div>
-                <div>Status: <span className="text-emerald-700 font-medium">Ready to chat & send order summary</span></div>
+              <div className="pt-2">
+                <a
+                  href={whatsAppDirectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-lg flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors shadow-sm"
+                >
+                  <MessageSquare className="w-4 h-4 fill-current" />
+                  <span>Open in WhatsApp</span>
+                </a>
               </div>
             </div>
-
-            <div className="pt-2">
-              <a
-                href={whatsAppDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-lg flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors shadow-sm"
-              >
-                <MessageSquare className="w-4 h-4 fill-current" />
-                <span>Open in WhatsApp</span>
-              </a>
+          ) : (
+            <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                  <span className="text-xs font-semibold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                    <PackageCheck className="w-4 h-4 text-[#D4AF37]" />
+                    Order Verification
+                  </span>
+                  <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                    Confirmed
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  Your order <strong>{order.orderNumber}</strong> is confirmed and recorded in your account history. You can monitor dispatch updates anytime using Track Live Transit.
+                </p>
+              </div>
+              <div className="pt-2">
+                <Link
+                  href="/account"
+                  className="w-full py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-lg flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors"
+                >
+                  <span>View My Account Orders</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Order Details & Summary Card */}

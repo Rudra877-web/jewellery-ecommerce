@@ -18,7 +18,9 @@ export async function GET() {
         siteName: settings?.siteName || 'Shree Fashion Jewellery',
         siteLogo: settings?.siteLogo || '/images/logo.png',
         ownerWhatsappNumber:
-          settings?.ownerWhatsappNumber || process.env.OWNER_WHATSAPP_NUMBER || '+916352273970',
+          settings?.ownerWhatsappNumber !== undefined
+            ? settings.ownerWhatsappNumber
+            : process.env.OWNER_WHATSAPP_NUMBER || '+916352273970',
       },
     });
   } catch (err) {

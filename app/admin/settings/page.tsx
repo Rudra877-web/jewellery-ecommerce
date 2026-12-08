@@ -14,8 +14,10 @@ import {
   ExternalLink,
   Info,
   Upload,
+  BookOpen,
 } from 'lucide-react';
 import { useBrandStore } from '@/lib/brand-store';
+import IntegrationGuideModal, { GuideType } from '@/components/admin/IntegrationGuideModal';
 
 export default function AdminSettingsPage() {
   const [form, setForm] = useState({
@@ -36,6 +38,7 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [activeGuide, setActiveGuide] = useState<GuideType | null>(null);
 
   const [testingShiprocket, setTestingShiprocket] = useState(false);
   const [shiprocketTestResult, setShiprocketTestResult] = useState<{
@@ -125,11 +128,17 @@ export default function AdminSettingsPage() {
           siteName: data.settings.siteName || 'Shree Fashion Jewellery',
           siteLogo: data.settings.siteLogo || '/images/logo.png',
           pincodeMode: data.settings.pincodeMode || 'BLACKLIST',
-          ownerWhatsappNumber: data.settings.ownerWhatsappNumber || '+916352273970',
+          ownerWhatsappNumber:
+            typeof data.settings.ownerWhatsappNumber === 'string'
+              ? data.settings.ownerWhatsappNumber
+              : '',
           shiprocketEmail: data.settings.shiprocketEmail || '',
           shiprocketPassword: data.settings.shiprocketPassword || '',
           shiprocketSandbox: data.settings.shiprocketSandbox ?? true,
-          razorpayKeyId: data.settings.razorpayKeyId || 'rzp_test_jewellerymate',
+          razorpayKeyId:
+            typeof data.settings.razorpayKeyId === 'string'
+              ? data.settings.razorpayKeyId
+              : '',
           razorpayKeySecret: data.settings.razorpayKeySecret || '',
           whatsappToken: data.settings.whatsappToken || '',
           whatsappPhoneId: data.settings.whatsappPhoneId || '',
@@ -346,42 +355,68 @@ export default function AdminSettingsPage() {
         {/* 1. Owner WhatsApp Notifications */}
         <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
-            <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-emerald-600" />
-              Meta WhatsApp Cloud API Integration
-            </h2>
-            <button
-              type="button"
-              disabled={testingWhatsapp}
-              onClick={testWhatsapp}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-all disabled:opacity-50"
-            >
-              {testingWhatsapp ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Sending Test WhatsApp...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Test WhatsApp Dispatch</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-emerald-600" />
+                Meta WhatsApp Cloud API Integration
+              </h2>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold uppercase tracking-wider">
+                Optional • Auto-Skips If Blank
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveGuide('whatsapp')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>How to Generate &amp; Use</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={testingWhatsapp}
+                onClick={testWhatsapp}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-all disabled:opacity-50"
+              >
+                {testingWhatsapp ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Sending Test WhatsApp...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Test WhatsApp Dispatch</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          {/* Meta WhatsApp Cloud API Info */}
+          {/* Meta WhatsApp Cloud API Info & Functionality Impact */}
           <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/90 text-emerald-950 text-xs space-y-2">
             <div className="flex items-start gap-2">
               <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-emerald-900">
-                  Official Meta WhatsApp Cloud API (Free 1,000 conversations/month)
+              <div className="space-y-1.5 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-emerald-900">
+                    Used For: Order Confirmations, Floating Concierge Chat, Admin Order Dispatch &amp; Promo Broadcasts
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveGuide('whatsapp')}
+                    className="text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950"
+                  >
+                    View Setup Guide (All 3 Options) &rarr;
+                  </button>
+                </div>
+                <p className="text-[11.5px] text-emerald-800/90 leading-relaxed">
+                  <strong>Not required:</strong> If credentials or phone number are available, messaging works live; otherwise automated WhatsApp alerts skip cleanly without affecting checkout or order creation.
                 </p>
-                <p className="text-[11.5px] text-emerald-800/90 mt-1 leading-relaxed">
-                  Direct server-to-server messaging with Meta Graph API. Order confirmations are dispatched using approved WhatsApp message templates (e.g. <code className="bg-emerald-100 px-1 py-0.5 rounded font-mono">order_confirmation</code>).
-                </p>
-                <div className="mt-2 text-[11px] text-emerald-900/90 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="mt-1 text-[11px] text-emerald-900/90 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <div>• Server-side token: <span className="font-mono font-semibold">WHATSAPP_ACCESS_TOKEN</span></div>
                   <div>• Phone ID: <span className="font-mono font-semibold">WHATSAPP_PHONE_NUMBER_ID</span></div>
                   <div>• Business Account: <span className="font-mono font-semibold">WHATSAPP_BUSINESS_ACCOUNT_ID</span></div>
@@ -411,25 +446,33 @@ export default function AdminSettingsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-stone-700 mb-1">
-                Owner WhatsApp Mobile Number (with country code) *
+                Owner WhatsApp Mobile Number (with country code) <span className="text-stone-400 font-normal">(Optional)</span>
               </label>
               <input
                 type="text"
-                required
-                placeholder="+919876543210"
+                placeholder="e.g. +919876543210 (leave blank to skip)"
                 value={form.ownerWhatsappNumber}
                 onChange={(e) => setForm({ ...form, ownerWhatsappNumber: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-stone-300 font-mono font-medium"
               />
               <span className="text-[10px] text-stone-400 mt-1 block">
-                Store owner receives real-time WhatsApp order breakdown upon confirmed payment.
+                If provided, store owner receives WhatsApp order breakdown &amp; storefront concierge chat displays.
               </span>
             </div>
 
             <div>
-              <label className="block font-medium text-stone-700 mb-1">
-                WhatsApp Delivery Provider
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-medium text-stone-700">
+                  WhatsApp Delivery Provider
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setActiveGuide('whatsapp')}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  How all 3 options work?
+                </button>
+              </div>
               <select
                 value={form.whatsappProvider}
                 onChange={(e) => setForm({ ...form, whatsappProvider: e.target.value })}
@@ -439,6 +482,9 @@ export default function AdminSettingsPage() {
                 <option value="direct">Direct 1-Click WhatsApp Link (Instant wa.me)</option>
                 <option value="mock">Sandbox / Simulator (Internal Log)</option>
               </select>
+              <span className="text-[10px] text-stone-400 mt-1 block">
+                Missing API keys skip messaging safely in every mode without breaking orders.
+              </span>
             </div>
 
             {form.whatsappProvider === 'meta' && (
@@ -482,51 +528,67 @@ export default function AdminSettingsPage() {
         {/* 2. Shiprocket Integration */}
         <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
-            <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
-              <Truck className="w-5 h-5 text-[#D4AF37]" />
-              Shiprocket Logistics Integration
-            </h2>
-            <button
-              type="button"
-              disabled={testingShiprocket}
-              onClick={testShiprocket}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#D4AF37] text-[#9A7B1C] hover:bg-[#D4AF37]/10 text-xs font-semibold transition-all disabled:opacity-50"
-            >
-              {testingShiprocket ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Testing Connection...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                  <span>Test Connection</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
+                <Truck className="w-5 h-5 text-[#D4AF37]" />
+                Shiprocket Logistics Integration
+              </h2>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold uppercase tracking-wider">
+                Optional • Sandbox Fallback
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveGuide('shiprocket')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>How to Generate &amp; Use</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={testingShiprocket}
+                onClick={testShiprocket}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#D4AF37] text-[#9A7B1C] hover:bg-[#D4AF37]/10 text-xs font-semibold transition-all disabled:opacity-50"
+              >
+                {testingShiprocket ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Testing Connection...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <span>Test Connection</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Critical Explanation Notice for Shiprocket API */}
           <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200/90 text-amber-950 text-xs space-y-2">
             <div className="flex items-start gap-2">
               <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-amber-900">
-                  ⚠️ Important: Shiprocket requires a dedicated API User (Not your main dashboard login)
-                </p>
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-amber-900">
+                    Used For: Pincode Serviceability Checks, Auto Order/AWB Dispatch &amp; Live Order Tracking (/track-order)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveGuide('shiprocket')}
+                    className="text-[11px] font-bold text-amber-900 underline"
+                  >
+                    Open Full Setup Guide &rarr;
+                  </button>
+                </div>
                 <p className="text-[11.5px] text-amber-800/90 mt-1 leading-relaxed">
-                  Shiprocket API rejects your primary account login with <code className="bg-amber-100 px-1 py-0.5 rounded text-amber-900 font-mono">403 Invalid email and password combination</code>. You must create an API user inside Shiprocket:
+                  <strong>Not required:</strong> When credentials are blank or Sandbox Mode is active, orders skip live Shiprocket API calls cleanly with local tracking fallback. If connecting live, create a dedicated API User under <b>Shiprocket &rarr; Settings &rarr; API &rarr; Configure</b> (not your main login).
                 </p>
-                <ol className="list-decimal ml-5 mt-1.5 space-y-1 text-[11px] text-amber-900/90">
-                  <li>
-                    Log in to your <b>Shiprocket Dashboard</b> (<a href="https://app.shiprocket.in" target="_blank" rel="noreferrer" className="underline font-semibold inline-flex items-center gap-0.5">app.shiprocket.in <ExternalLink className="w-3 h-3" /></a>).
-                  </li>
-                  <li>Go to <b>Settings ➔ API ➔ Configure</b> (or <b>+ Add New API User</b>).</li>
-                  <li>
-                    Enter a dedicated API User email (must be different from your primary dashboard email) and generate an API password.
-                  </li>
-                  <li>Copy and paste those <b>API User credentials</b> below.</li>
-                </ol>
               </div>
             </div>
           </div>
@@ -604,19 +666,54 @@ export default function AdminSettingsPage() {
 
         {/* 3. Razorpay Payment Gateway */}
         <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm space-y-4">
-          <h2 className="font-serif text-xl font-semibold text-stone-900 border-b border-stone-100 pb-3 flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#D4AF37]" />
-            Razorpay Online Payment Gateway
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-xl font-semibold text-stone-900 flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-[#D4AF37]" />
+                Razorpay Online Payment Gateway
+              </h2>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold uppercase tracking-wider">
+                Optional • COD &amp; Simulator Ready
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveGuide('razorpay')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FDFBF7] hover:bg-[#FAF3D1] text-[#9A7B1C] border border-[#D4AF37]/40 text-xs font-semibold transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>How to Generate &amp; Use</span>
+            </button>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-700 flex items-start gap-2">
+            <Info className="w-4 h-4 text-[#9A7B1C] shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-stone-900">
+                Used For: Online Payment at Checkout (UPI, Cards, NetBanking), Payment Verification &amp; Webhooks
+              </p>
+              <p className="text-[11px] text-stone-600 mt-0.5">
+                <strong>Not required:</strong> If keys are blank or left in test/mock mode, Cash on Delivery (COD) and the built-in Sandbox Payment Simulator work without interruption.{' '}
+                <button
+                  type="button"
+                  onClick={() => setActiveGuide('razorpay')}
+                  className="text-[#9A7B1C] font-bold underline ml-1"
+                >
+                  Open Setup Guide &rarr;
+                </button>
+              </p>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="block font-medium text-stone-700 mb-1">
-                Razorpay Key ID
+                Razorpay Key ID <span className="text-stone-400 font-normal">(Optional)</span>
               </label>
               <input
                 type="text"
-                placeholder="rzp_test_..."
+                placeholder="rzp_test_... or rzp_live_... (leave blank for sandbox/COD)"
                 value={form.razorpayKeyId}
                 onChange={(e) => setForm({ ...form, razorpayKeyId: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-stone-300 font-mono"
@@ -625,11 +722,11 @@ export default function AdminSettingsPage() {
 
             <div>
               <label className="block font-medium text-stone-700 mb-1">
-                Razorpay Key Secret
+                Razorpay Key Secret <span className="text-stone-400 font-normal">(Optional)</span>
               </label>
               <input
                 type="password"
-                placeholder="••••••••••••"
+                placeholder="•••••••••••• (leave blank for sandbox/COD)"
                 value={form.razorpayKeySecret}
                 onChange={(e) => setForm({ ...form, razorpayKeySecret: e.target.value })}
                 className="w-full p-2.5 rounded-lg border border-stone-300 font-mono"
@@ -649,6 +746,13 @@ export default function AdminSettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Setup & System Usage Guide Popup Modal */}
+      <IntegrationGuideModal
+        activeGuide={activeGuide}
+        onSelectGuide={setActiveGuide}
+        onClose={() => setActiveGuide(null)}
+      />
     </div>
   );
 }

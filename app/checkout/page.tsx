@@ -846,7 +846,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
-                  <span>Instant WhatsApp confirmation sent upon order verification</span>
+                  <span>Order confirmation & live tracking saved in your account (WhatsApp alerts when enabled)</span>
                 </div>
               </div>
             </div>

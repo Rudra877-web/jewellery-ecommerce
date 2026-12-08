@@ -20,6 +20,7 @@ export interface OrderWhatsAppDetails {
 
 export interface WhatsAppNotificationResult {
   success: boolean;
+  skipped?: boolean;
   messageId?: string;
   error?: string;
   provider: string;

@@ -46,18 +46,25 @@ export async function POST(req: NextRequest) {
       phone ||
       settings?.ownerWhatsappNumber ||
       process.env.OWNER_WHATSAPP_NUMBER ||
-      '916352273970'
+      ''
     ).trim();
 
+    if (!targetPhone) {
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        message:
+          'Skipped WhatsApp test: No Owner WhatsApp number is configured. Order confirmations and checkout will still run smoothly without sending WhatsApp alerts.',
+      });
+    }
+
     if (!token || !phoneNumberId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            'Meta WhatsApp Cloud API credentials missing. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in .env or Admin Settings.',
-        },
-        { status: 400 }
-      );
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        message:
+          'Meta WhatsApp Cloud API credentials are blank (optional). Automated Cloud messaging will safely skip during checkout until WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID are provided.',
+      });
     }
 
     const provider = new MetaWhatsAppProvider({

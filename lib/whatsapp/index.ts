@@ -27,10 +27,11 @@ export async function getWhatsAppProvider(): Promise<{
     console.warn('[WhatsApp] Could not load admin settings from DB, falling back to env:', err);
   }
 
-  const ownerPhone =
-    settings?.ownerWhatsappNumber?.trim() ||
-    process.env.OWNER_WHATSAPP_NUMBER?.trim() ||
-    '916352273970';
+  const ownerPhone = (
+    settings?.ownerWhatsappNumber !== undefined
+      ? settings.ownerWhatsappNumber
+      : process.env.OWNER_WHATSAPP_NUMBER || ''
+  ).trim();
 
   const providerType = (settings?.whatsappProvider || 'meta').toLowerCase().trim();
 
@@ -50,8 +51,17 @@ export async function getWhatsAppProvider(): Promise<{
 
   const businessAccountId = (process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '').trim();
 
-  // If user explicitly configured mock or direct
-  if (providerType === 'mock' || providerType === 'direct') {
+  // If explicitly disabled/skipped or direct link mode without server messaging
+  if (providerType === 'skip' || providerType === 'none' || providerType === 'direct') {
+    return {
+      provider: new MockWhatsAppProvider(),
+      ownerPhone,
+      providerType,
+    };
+  }
+
+  // If user explicitly configured mock
+  if (providerType === 'mock') {
     return {
       provider: new MockWhatsAppProvider(),
       ownerPhone,
@@ -72,15 +82,15 @@ export async function getWhatsAppProvider(): Promise<{
     };
   }
 
-  // If credentials are incomplete, fallback gracefully to Mock mode with a clear diagnostic log
-  console.warn(
-    '[WhatsApp] Meta WhatsApp Cloud API credentials incomplete. Ensure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured in .env. Falling back to simulated log mode.'
+  // If Meta credentials are not configured, skip cleanly without blocking orders
+  console.info(
+    '[WhatsApp] Optional Meta WhatsApp Cloud API credentials not configured — automated messaging will be skipped cleanly.'
   );
 
   return {
     provider: new MockWhatsAppProvider(),
     ownerPhone,
-    providerType: 'mock',
+    providerType: 'skipped',
   };
 }
 
@@ -118,15 +128,29 @@ export async function sendOrderWhatsAppNotification(
   }
 
   // 2. Resolve provider
-  const { provider, ownerPhone } = await getWhatsAppProvider();
+  const { provider, ownerPhone, providerType } = await getWhatsAppProvider();
+
+  // If provider was skipped or direct-only without credentials, skip server dispatch cleanly without failing order
+  if (providerType === 'skipped' || providerType === 'skip' || providerType === 'none' || providerType === 'direct') {
+    console.info(
+      `[WhatsApp] Skipped automated WhatsApp dispatch for order ${order.orderNumber} (provider mode: ${providerType}). Order continues cleanly.`
+    );
+    return {
+      success: true,
+      skipped: true,
+      messageId: `skipped_${providerType}_${Date.now()}`,
+      provider: providerType,
+    };
+  }
 
   let finalResult: WhatsAppNotificationResult = {
-    success: false,
-    error: 'No dispatch target specified',
+    success: true,
+    skipped: true,
+    error: 'No WhatsApp recipient configured — skipped cleanly',
     provider: provider.name,
   };
 
-  // 3. Dispatch to Store Owner
+  // 3. Dispatch to Store Owner (if ownerPhone is provided; else skip cleanly)
   if (notifyOwner && ownerPhone) {
     finalResult = await provider.sendOrderConfirmationToOwner(ownerPhone, order);
   }
@@ -135,6 +159,9 @@ export async function sendOrderWhatsAppNotification(
   if (notifyCustomer && order.customerPhone && provider.sendOrderConfirmationToCustomer) {
     try {
       const custResult = await provider.sendOrderConfirmationToCustomer(order.customerPhone, order);
+      if (finalResult.skipped && custResult.success) {
+        finalResult = custResult;
+      }
       if (!custResult.success) {
         console.warn(
           `[WhatsApp Customer Notification Warning]: ${custResult.error}`
@@ -146,7 +173,7 @@ export async function sendOrderWhatsAppNotification(
   }
 
   // 5. Update Order Record with dispatch metadata
-  if (order.orderNumber) {
+  if (order.orderNumber && !finalResult.skipped) {
     try {
       await prisma.order.update({
         where: { orderNumber: order.orderNumber },

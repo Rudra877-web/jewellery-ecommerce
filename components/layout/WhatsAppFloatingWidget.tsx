@@ -15,7 +15,8 @@ export default function WhatsAppFloatingWidget() {
 
   if (!mounted) return null;
 
-  const phoneNumber = (ownerWhatsappNumber || '6352273970').replace(/\D/g, '');
+  const phoneNumber = (ownerWhatsappNumber || '').replace(/\D/g, '');
+  if (!phoneNumber) return null;
   const cleanPhone = phoneNumber.length === 10 ? `91${phoneNumber}` : phoneNumber;
   const message = encodeURIComponent(
     `Namaste ${siteName}! ✨ I am browsing your Anti-Tarnish & Waterproof fashion jewellery collections and would love concierge assistance with sizes, colors, and designs.`
