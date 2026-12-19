@@ -100,3 +100,86 @@
   background: #D4AF37;
   border-radius: 9999px;
 }
+
+/* ============================================================================
+   STOREFRONT LUXURY FOUNDATION (Strictly scoped away from /admin/*)
+   ============================================================================ */
+.storefront-luxury {
+  --bg-primary: #0a0a0a;
+  --bg-surface: #121212;
+  --bg-elevated: #171512;
+  --text-primary: #f1dcd0;
+  --text-muted: #a8998c;
+  --gold-primary: #c9a45c;
+  --gold-light: #e7cfa0;
+  --gold-dark: #8e6f34;
+  --gold-accent: #c9a45c;
+  --border-subtle: rgba(201, 164, 92, 0.16);
+  --border-gold: rgba(201, 164, 92, 0.38);
+
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-inter), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.storefront-luxury h1,
+.storefront-luxury h2,
+.storefront-luxury h3,
+.storefront-luxury .font-serif {
+  font-family: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: -0.015em;
+}
+
+/* Dark Luxury Skeleton Shimmer (no bright white flashes) */
+.storefront-luxury .animate-shimmer,
+.storefront-luxury .luxury-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(20, 18, 15, 0.9) 0%,
+    rgba(201, 164, 92, 0.14) 50%,
+    rgba(20, 18, 15, 0.9) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2.2s infinite linear;
+}
+
+/* Storefront-only dark scrollbar */
+html.storefront-active::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+html.storefront-active::-webkit-scrollbar-thumb {
+  background: #c9a45c;
+}
+
+/* Lenis smooth scroll base utilities */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Storefront accessible high-contrast gold focus ring */
+.storefront-luxury :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #c9a45c;
+  outline-offset: 2px;
+}
+
+/* Respect prefers-reduced-motion across CSS transitions & animations */
+@media (prefers-reduced-motion: reduce) {
+  .storefront-luxury *,
+  .storefront-luxury *::before,
+  .storefront-luxury *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

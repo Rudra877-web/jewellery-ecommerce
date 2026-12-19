@@ -135,10 +135,21 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAF9F6]">
+    <div className="flex flex-col min-h-screen bg-[#0a0a0a] text-[#f1dcd0]">
       <Header categories={allCategories} />
       <div className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-xs text-stone-400">Loading fine collections...</div>}>
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12 space-y-6">
+              <div className="h-12 w-64 rounded-xl luxury-skeleton" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="aspect-square rounded-2xl luxury-skeleton" />
+                ))}
+              </div>
+            </div>
+          }
+        >
           <CategoryView
             category={currentCategory}
             initialProducts={products}

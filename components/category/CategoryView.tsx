@@ -1,10 +1,14 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SlidersHorizontal, X, RotateCcw, Check } from 'lucide-react';
+import { SlidersHorizontal, X, RotateCcw, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ProductData, CategoryData } from '@/types/jewellery';
-import ProductCard from '@/components/product/ProductCard';
+import LuxuryProductCard from '@/components/ProductCard';
+import { gsap, LUXURY_EASE, LUXURY_DURATION } from '@/lib/motion/gsap';
+import { useReducedMotion } from '@/lib/motion/useReducedMotion';
+import { useSmoothScroll } from '@/components/providers/SmoothScrollProvider';
 
 interface CategoryViewProps {
   category: CategoryData;
@@ -12,36 +16,76 @@ interface CategoryViewProps {
   allCategories: CategoryData[];
 }
 
+const LUXURY_CUBIC: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 export default function CategoryView({
   category,
   initialProducts,
 }: CategoryViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const reducedMotion = useReducedMotion();
+  const { stop, start } = useSmoothScroll();
+
+  const headerBannerRef = useRef<HTMLDivElement>(null);
+  const titleInnerRef = useRef<HTMLSpanElement>(null);
+  const descRef = useRef<HTMLParagraphElement>(null);
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  // Split-text reveal for category banner
+  useEffect(() => {
+    const el = headerBannerRef.current;
+    if (!el || reducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      /**
+       * Category Header Split-Text Reveal
+       * - Ease: expo.out (1.05s) masked slide upward
+       */
+      const tl = gsap.timeline();
+      if (titleInnerRef.current) {
+        tl.fromTo(
+          titleInnerRef.current,
+          { yPercent: 110, opacity: 0 },
+          { yPercent: 0, opacity: 1, duration: LUXURY_DURATION.curtain, ease: LUXURY_EASE.dramatic },
+          0
+        );
+      }
+      if (descRef.current) {
+        tl.fromTo(
+          descRef.current,
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.85, ease: LUXURY_EASE.smooth },
+          0.2
+        );
+      }
+    }, headerBannerRef);
+
+    return () => ctx.revert();
+  }, [category.slug, reducedMotion]);
+
+  // Lock Lenis when mobile filter drawer is open
+  useEffect(() => {
+    if (mobileDrawerOpen) {
+      document.body.style.overflow = 'hidden';
+      stop();
+    } else {
+      document.body.style.overflow = '';
+      start();
+    }
+    return () => {
+      document.body.style.overflow = '';
+      start();
+    };
+  }, [mobileDrawerOpen, stop, start]);
+
   // Read initial filter values from URL
-  const selectedMetals = useMemo(
-    () => searchParams.getAll('metal'),
-    [searchParams]
-  );
-  const selectedPurities = useMemo(
-    () => searchParams.getAll('purity'),
-    [searchParams]
-  );
-  const selectedStones = useMemo(
-    () => searchParams.getAll('stone'),
-    [searchParams]
-  );
-  const selectedOccasions = useMemo(
-    () => searchParams.getAll('occasion'),
-    [searchParams]
-  );
-  const selectedGenders = useMemo(
-    () => searchParams.getAll('gender'),
-    [searchParams]
-  );
+  const selectedMetals = useMemo(() => searchParams.getAll('metal'), [searchParams]);
+  const selectedPurities = useMemo(() => searchParams.getAll('purity'), [searchParams]);
+  const selectedStones = useMemo(() => searchParams.getAll('stone'), [searchParams]);
+  const selectedOccasions = useMemo(() => searchParams.getAll('occasion'), [searchParams]);
+  const selectedGenders = useMemo(() => searchParams.getAll('gender'), [searchParams]);
   const inStockOnly = searchParams.get('inStock') === 'true';
   const sortOption = searchParams.get('sort') || 'bestseller';
   const searchFilter = (searchParams.get('search') || '').toLowerCase();
@@ -54,11 +98,6 @@ export default function CategoryView({
     const occasions = new Map<string, number>();
     const genders = new Map<string, number>();
 
-    let minPrice = Infinity;
-    let maxPrice = 0;
-    let minWeight = Infinity;
-    let maxWeight = 0;
-
     initialProducts.forEach((p) => {
       metals.set(p.metal, (metals.get(p.metal) || 0) + 1);
       purities.set(p.purity, (purities.get(p.purity) || 0) + 1);
@@ -67,11 +106,6 @@ export default function CategoryView({
       }
       occasions.set(p.occasion, (occasions.get(p.occasion) || 0) + 1);
       genders.set(p.gender, (genders.get(p.gender) || 0) + 1);
-
-      if (p.price < minPrice) minPrice = p.price;
-      if (p.price > maxPrice) maxPrice = p.price;
-      if (p.weightGrams < minWeight) minWeight = p.weightGrams;
-      if (p.weightGrams > maxWeight) maxWeight = p.weightGrams;
     });
 
     return {
@@ -80,8 +114,6 @@ export default function CategoryView({
       stones: Array.from(stones.entries()).sort(),
       occasions: Array.from(occasions.entries()).sort(),
       genders: Array.from(genders.entries()).sort(),
-      priceRange: [minPrice === Infinity ? 0 : minPrice, maxPrice],
-      weightRange: [minWeight === Infinity ? 0 : minWeight, maxWeight],
     };
   }, [initialProducts]);
 
@@ -112,7 +144,7 @@ export default function CategoryView({
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  // Filter and sort products
+  // Filter and sort products (logic preserved 100%)
   const filteredProducts = useMemo(() => {
     return initialProducts
       .filter((p) => {
@@ -140,7 +172,6 @@ export default function CategoryView({
         if (sortOption === 'newest') {
           return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
         }
-        // Default: bestseller (unitsSold desc, then isBestseller)
         if (b.unitsSold !== a.unitsSold) return b.unitsSold - a.unitsSold;
         return (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0);
       });
@@ -164,22 +195,18 @@ export default function CategoryView({
     selectedGenders.length +
     (inStockOnly ? 1 : 0);
 
-  // Close mobile drawer on route change
-  useEffect(() => {
-    setMobileDrawerOpen(false);
-  }, [searchParams]);
-
-  const FilterContent = () => (
+  const renderFilterGroups = () => (
     <div className="space-y-6">
       {/* Header / Reset */}
-      <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-        <span className="text-xs uppercase tracking-widest font-semibold text-stone-900">
-          Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+      <div className="flex items-center justify-between pb-3 border-b border-[#c9a45c]/20">
+        <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#c9a45c]">
+          Refine Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
         </span>
         {activeFiltersCount > 0 && (
           <button
+            type="button"
             onClick={handleClearFilters}
-            className="text-xs text-[#9A7B1C] hover:underline flex items-center gap-1 font-medium"
+            className="text-xs text-[#c9a45c] hover:text-[#f1dcd0] flex items-center gap-1 font-medium transition-colors"
           >
             <RotateCcw className="w-3 h-3" />
             Reset All
@@ -188,39 +215,42 @@ export default function CategoryView({
       </div>
 
       {/* In-stock toggle */}
-      <div className="pb-4 border-b border-stone-200">
+      <div className="pb-4 border-b border-[#c9a45c]/15">
         <label className="flex items-center justify-between cursor-pointer">
-          <span className="text-xs font-medium text-stone-800">In Stock Designs Only</span>
+          <span className="text-xs font-medium text-[#f1dcd0]/85">In Stock Only</span>
           <input
             type="checkbox"
             checked={inStockOnly}
             onChange={(e) => updateUrlParam('inStock', e.target.checked ? 'true' : null)}
-            className="w-4 h-4 text-[#D4AF37] rounded border-stone-300 focus:ring-[#D4AF37]"
+            className="w-4 h-4 accent-[#c9a45c] rounded border-[#c9a45c]/40 bg-[#0a0a0a]"
           />
         </label>
       </div>
 
       {/* Metals Filter */}
       {dynamicFacets.metals.length > 0 && (
-        <div className="pb-5 border-b border-stone-200 space-y-2.5">
-          <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
-            Precious Metal
+        <div className="pb-5 border-b border-[#c9a45c]/15 space-y-2.5">
+          <h4 className="text-[11px] font-semibold text-[#f1dcd0]/90 uppercase tracking-[0.2em]">
+            Base Material
           </h4>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {dynamicFacets.metals.map(([metal, count]) => {
               const checked = selectedMetals.includes(metal);
               return (
-                <label key={metal} className="flex items-center justify-between text-xs text-stone-700 cursor-pointer hover:text-stone-900">
-                  <div className="flex items-center gap-2">
+                <label
+                  key={metal}
+                  className="flex items-center justify-between text-xs text-[#f1dcd0]/70 cursor-pointer hover:text-[#f1dcd0]"
+                >
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleFacet('metal', selectedMetals, metal)}
-                      className="w-4 h-4 text-[#D4AF37] rounded border-stone-300 focus:ring-[#D4AF37]"
+                      className="w-4 h-4 accent-[#c9a45c] rounded border-[#c9a45c]/40 bg-[#0a0a0a]"
                     />
                     <span>{metal}</span>
                   </div>
-                  <span className="text-stone-600 text-[11px]">({count})</span>
+                  <span className="text-[#f1dcd0]/40 text-[11px]">({count})</span>
                 </label>
               );
             })}
@@ -230,9 +260,9 @@ export default function CategoryView({
 
       {/* Purity Filter */}
       {dynamicFacets.purities.length > 0 && (
-        <div className="pb-5 border-b border-stone-200 space-y-2.5">
-          <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
-            Gold / Metal Purity
+        <div className="pb-5 border-b border-[#c9a45c]/15 space-y-2.5">
+          <h4 className="text-[11px] font-semibold text-[#f1dcd0]/90 uppercase tracking-[0.2em]">
+            Finish / Plating
           </h4>
           <div className="grid grid-cols-2 gap-2">
             {dynamicFacets.purities.map(([purity, count]) => {
@@ -242,14 +272,14 @@ export default function CategoryView({
                   type="button"
                   key={purity}
                   onClick={() => toggleFacet('purity', selectedPurities, purity)}
-                  className={`text-xs px-2.5 py-1.5 rounded-md border flex items-center justify-between transition-colors ${
+                  className={`text-xs px-2.5 py-2 rounded-xl border flex items-center justify-between transition-colors ${
                     checked
-                      ? 'border-[#D4AF37] bg-[#D4AF37]/10 text-stone-900 font-semibold'
-                      : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300'
+                      ? 'border-[#c9a45c] bg-[#c9a45c]/15 text-[#c9a45c] font-semibold'
+                      : 'border-[#c9a45c]/20 bg-[#0d0c0a] text-[#f1dcd0]/70 hover:border-[#c9a45c]/50'
                   }`}
                 >
-                  <span>{purity}</span>
-                  <span className="text-[10px] text-stone-600">({count})</span>
+                  <span className="truncate">{purity}</span>
+                  <span className="text-[10px] opacity-60">({count})</span>
                 </button>
               );
             })}
@@ -259,25 +289,28 @@ export default function CategoryView({
 
       {/* Gemstones / Stones */}
       {dynamicFacets.stones.length > 0 && (
-        <div className="pb-5 border-b border-stone-200 space-y-2.5">
-          <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
-            Gemstone & Polki
+        <div className="pb-5 border-b border-[#c9a45c]/15 space-y-2.5">
+          <h4 className="text-[11px] font-semibold text-[#f1dcd0]/90 uppercase tracking-[0.2em]">
+            Gemstone &amp; Polki
           </h4>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {dynamicFacets.stones.map(([stone, count]) => {
               const checked = selectedStones.includes(stone);
               return (
-                <label key={stone} className="flex items-center justify-between text-xs text-stone-700 cursor-pointer hover:text-stone-900">
-                  <div className="flex items-center gap-2">
+                <label
+                  key={stone}
+                  className="flex items-center justify-between text-xs text-[#f1dcd0]/70 cursor-pointer hover:text-[#f1dcd0]"
+                >
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleFacet('stone', selectedStones, stone)}
-                      className="w-4 h-4 text-[#D4AF37] rounded border-stone-300 focus:ring-[#D4AF37]"
+                      className="w-4 h-4 accent-[#c9a45c] rounded border-[#c9a45c]/40 bg-[#0a0a0a]"
                     />
                     <span>{stone}</span>
                   </div>
-                  <span className="text-stone-600 text-[11px]">({count})</span>
+                  <span className="text-[#f1dcd0]/40 text-[11px]">({count})</span>
                 </label>
               );
             })}
@@ -287,25 +320,28 @@ export default function CategoryView({
 
       {/* Occasion */}
       {dynamicFacets.occasions.length > 0 && (
-        <div className="pb-5 border-b border-stone-200 space-y-2.5">
-          <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
+        <div className="pb-5 border-b border-[#c9a45c]/15 space-y-2.5">
+          <h4 className="text-[11px] font-semibold text-[#f1dcd0]/90 uppercase tracking-[0.2em]">
             Occasion
           </h4>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {dynamicFacets.occasions.map(([occasion, count]) => {
               const checked = selectedOccasions.includes(occasion);
               return (
-                <label key={occasion} className="flex items-center justify-between text-xs text-stone-700 cursor-pointer hover:text-stone-900">
-                  <div className="flex items-center gap-2">
+                <label
+                  key={occasion}
+                  className="flex items-center justify-between text-xs text-[#f1dcd0]/70 cursor-pointer hover:text-[#f1dcd0]"
+                >
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleFacet('occasion', selectedOccasions, occasion)}
-                      className="w-4 h-4 text-[#D4AF37] rounded border-stone-300 focus:ring-[#D4AF37]"
+                      className="w-4 h-4 accent-[#c9a45c] rounded border-[#c9a45c]/40 bg-[#0a0a0a]"
                     />
                     <span>{occasion}</span>
                   </div>
-                  <span className="text-stone-600 text-[11px]">({count})</span>
+                  <span className="text-[#f1dcd0]/40 text-[11px]">({count})</span>
                 </label>
               );
             })}
@@ -315,25 +351,28 @@ export default function CategoryView({
 
       {/* Gender */}
       {dynamicFacets.genders.length > 0 && (
-        <div className="pb-5 border-b border-stone-200 space-y-2.5">
-          <h4 className="text-xs font-semibold text-stone-900 uppercase tracking-wider">
-            Gender
+        <div className="space-y-2.5">
+          <h4 className="text-[11px] font-semibold text-[#f1dcd0]/90 uppercase tracking-[0.2em]">
+            Style For
           </h4>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {dynamicFacets.genders.map(([gender, count]) => {
               const checked = selectedGenders.includes(gender);
               return (
-                <label key={gender} className="flex items-center justify-between text-xs text-stone-700 cursor-pointer hover:text-stone-900">
-                  <div className="flex items-center gap-2">
+                <label
+                  key={gender}
+                  className="flex items-center justify-between text-xs text-[#f1dcd0]/70 cursor-pointer hover:text-[#f1dcd0]"
+                >
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleFacet('gender', selectedGenders, gender)}
-                      className="w-4 h-4 text-[#D4AF37] rounded border-stone-300 focus:ring-[#D4AF37]"
+                      className="w-4 h-4 accent-[#c9a45c] rounded border-[#c9a45c]/40 bg-[#0a0a0a]"
                     />
                     <span>{gender}</span>
                   </div>
-                  <span className="text-stone-600 text-[11px]">({count})</span>
+                  <span className="text-[#f1dcd0]/40 text-[11px]">({count})</span>
                 </label>
               );
             })}
@@ -344,47 +383,69 @@ export default function CategoryView({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-      {/* Category Banner Title */}
-      <div className="mb-6 sm:mb-8 pb-4 sm:pb-6 border-b border-stone-200">
-        <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-semibold text-stone-900">
-          {category.name}
-        </h1>
-        {category.description && (
-          <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-stone-600 font-light max-w-3xl leading-relaxed">
-            {category.description}
-          </p>
-        )}
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-12 text-[#f1dcd0]">
+      {/* Dark Luxury Header Banner with Split-Text Title */}
+      <div
+        ref={headerBannerRef}
+        className="relative mb-8 sm:mb-10 p-6 sm:p-10 rounded-3xl bg-gradient-to-br from-[#14120f] via-[#0e0d0b] to-[#0a0a0a] border border-[#c9a45c]/25 overflow-hidden"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(201,164,92,0.16)_0%,rgba(10,10,10,0)_70%)] blur-2xl"
+        />
+
+        <div className="relative z-10 space-y-3">
+          <div className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-[#c9a45c] font-semibold">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Curated Atelier Catalogue</span>
+          </div>
+
+          <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-normal text-[#f1dcd0] tracking-tight overflow-hidden pb-1">
+            <span ref={titleInnerRef} className="block will-change-transform">
+              {category.name}
+            </span>
+          </h1>
+
+          {category.description && (
+            <p
+              ref={descRef}
+              className="text-xs sm:text-sm text-[#f1dcd0]/65 font-light max-w-2xl leading-relaxed"
+            >
+              {category.description}
+            </p>
+          )}
+        </div>
       </div>
 
-      {/* Controls Bar: Mobile Filters Button & Sorting */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6 border-b border-stone-200 mb-6 sm:mb-8">
-        {/* Mobile Filter Toggle */}
-        <div className="flex items-center gap-2 sm:gap-3">
+      {/* Dark Glass Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-5 rounded-2xl bg-[#11100e]/85 backdrop-blur-xl border border-[#c9a45c]/20 mb-8">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-stone-900 hover:bg-[#9A7B1C] text-white text-[11px] uppercase tracking-wider font-semibold rounded-full shadow-sm active:scale-95 transition-colors"
+            className="lg:hidden inline-flex items-center gap-1.5 px-4 py-2 bg-[#c9a45c] hover:bg-[#d8b673] text-[#0a0a0a] text-[11px] uppercase tracking-wider font-semibold rounded-full transition-colors"
           >
-            <SlidersHorizontal className="w-3 h-3" />
+            <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}</span>
           </button>
 
-          <span className="text-xs text-stone-500 font-medium">
-            Showing <strong className="text-stone-900">{filteredProducts.length}</strong> creations
+          <span className="text-xs text-[#f1dcd0]/60">
+            Showing <strong className="text-[#c9a45c]">{filteredProducts.length}</strong> creations
           </span>
         </div>
 
-        {/* Sorting Dropdown */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <label htmlFor="sort-select" className="text-xs text-stone-500 font-medium hidden sm:inline">
-            Sort by:
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="sort-select"
+            className="text-[11px] uppercase tracking-[0.18em] text-[#f1dcd0]/55 hidden sm:inline"
+          >
+            Sort
           </label>
           <select
             id="sort-select"
             value={sortOption}
             onChange={(e) => updateUrlParam('sort', e.target.value)}
-            className="text-xs bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#D4AF37] font-medium text-stone-800"
+            className="text-xs bg-[#0a0a0a] border border-[#c9a45c]/35 rounded-xl px-3 py-2 focus:outline-none focus:border-[#c9a45c] font-medium text-[#f1dcd0]"
           >
             <option value="bestseller">Best Selling First</option>
             <option value="price-asc">Price: Low to High</option>
@@ -394,75 +455,108 @@ export default function CategoryView({
         </div>
       </div>
 
-      {/* Main Grid & Desktop Filter Sidebar Layout */}
+      {/* Main Grid & Dark Glass Filter Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8 items-start">
-        {/* Desktop Sidebar (Left 1 Col) */}
-        <aside className="hidden lg:block lg:col-span-1 bg-white p-6 rounded-2xl border border-stone-200 shadow-sm sticky top-28">
-          <FilterContent />
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block lg:col-span-1 bg-[#11100e]/90 backdrop-blur-xl p-6 rounded-2xl border border-[#c9a45c]/20 sticky top-24">
+          {renderFilterGroups()}
         </aside>
 
-        {/* Product Grid (Right 3 Cols): 2-cols on mobile, 3-cols on xl */}
+        {/* Animated Product Grid with Framer Motion Layout */}
         <main className="lg:col-span-3">
           {filteredProducts.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border border-stone-200 space-y-4">
-              <h3 className="font-serif text-xl sm:text-2xl font-medium text-stone-800">
+            <div className="bg-[#11100e] rounded-2xl p-10 sm:p-14 text-center border border-[#c9a45c]/20 space-y-4">
+              <h3 className="font-serif text-2xl sm:text-3xl font-normal text-[#f1dcd0]">
                 No matching creations found
               </h3>
-              <p className="text-xs text-stone-500 max-w-md mx-auto">
-                Try loosening your filter selections or explore other fine categories.
+              <p className="text-xs text-[#f1dcd0]/60 max-w-md mx-auto">
+                Loosen your filter criteria to explore more 18K PVD anti-tarnish designs.
               </p>
               <button
+                type="button"
                 onClick={handleClearFilters}
-                className="mt-2 px-6 py-2.5 bg-[#D4AF37] hover:bg-[#B38F24] text-stone-950 text-xs font-semibold uppercase tracking-wider rounded-full transition-colors"
+                className="mt-2 px-7 py-3 bg-[#c9a45c] hover:bg-[#d8b673] text-[#0a0a0a] text-xs font-semibold uppercase tracking-[0.2em] rounded-full transition-colors"
               >
                 Reset Filters
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6 xl:gap-8">
-              {filteredProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+            <motion.div
+              layout
+              className="grid grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 xl:gap-8"
+            >
+              <AnimatePresence mode="popLayout">
+                {filteredProducts.map((p, idx) => (
+                  <motion.div
+                    key={p.id}
+                    layout={!reducedMotion}
+                    initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.95 }}
+                    transition={{ duration: reducedMotion ? 0.01 : 0.35, ease: LUXURY_CUBIC }}
+                  >
+                    <LuxuryProductCard
+                      product={p}
+                      indexLabel={String(idx + 1).padStart(2, '0')}
+                    />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
           )}
         </main>
       </div>
 
-      {/* Mobile Filter Slide-out Drawer */}
-      {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden lg:hidden">
-          <div
-            className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm"
-            onClick={() => setMobileDrawerOpen(false)}
-          />
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-xs bg-white p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 border-b border-stone-200 mb-6">
-                <span className="font-serif text-lg font-semibold text-stone-900">Filters</span>
-                <button
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1 text-stone-400 hover:text-stone-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      {/* Smooth Mobile Filter Slide-Out Drawer */}
+      <AnimatePresence>
+        {mobileDrawerOpen && (
+          <div className="fixed inset-0 z-[80] overflow-hidden lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.28, ease: LUXURY_CUBIC }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+              onClick={() => setMobileDrawerOpen(false)}
+            />
+            <div className="fixed inset-y-0 right-0 max-w-full flex pl-10 pointer-events-none">
+              <motion.div
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ duration: reducedMotion ? 0.01 : 0.42, ease: LUXURY_CUBIC }}
+                className="pointer-events-auto w-screen max-w-xs bg-[#0d0c0a] text-[#f1dcd0] border-l border-[#c9a45c]/25 p-6 shadow-2xl flex flex-col justify-between overflow-y-auto"
+              >
+                <div className="flex items-center justify-between pb-4 border-b border-[#c9a45c]/20 mb-6">
+                  <span className="font-serif text-xl font-normal text-[#f1dcd0]">Filters</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="p-1.5 text-[#f1dcd0]/60 hover:text-[#c9a45c]"
+                    aria-label="Close filters drawer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
 
-              <div className="flex-1 overflow-y-auto pr-2">
-                <FilterContent />
-              </div>
+                <div className="flex-1 overflow-y-auto pr-2">
+                  {renderFilterGroups()}
+                </div>
 
-              <div className="pt-6 border-t border-stone-200 mt-6">
-                <button
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="w-full py-3 bg-stone-900 text-white rounded-lg text-xs font-semibold uppercase tracking-wider"
-                >
-                  Apply Filters ({filteredProducts.length} Results)
-                </button>
-              </div>
+                <div className="pt-6 border-t border-[#c9a45c]/20 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="w-full py-3.5 bg-[#c9a45c] hover:bg-[#d8b673] text-[#0a0a0a] rounded-full text-xs font-semibold uppercase tracking-[0.2em] transition-colors"
+                  >
+                    Show {filteredProducts.length} Creations
+                  </button>
+                </div>
+              </motion.div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   );
 }

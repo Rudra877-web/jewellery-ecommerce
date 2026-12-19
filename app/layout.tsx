@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from 'next/font/google';
+import { Cormorant_Garamond, Plus_Jakarta_Sans, Inter } from 'next/font/google';
 import './globals.css';
 import CartDrawer from '@/components/cart/CartDrawer';
 import WhatsAppFloatingWidget from '@/components/layout/WhatsAppFloatingWidget';
 import MobileBottomNav from '@/components/layout/MobileBottomNav';
+import StorefrontShell from '@/components/providers/StorefrontShell';
 
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ['latin'],
@@ -16,6 +17,13 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700'],
   variable: '--font-jakarta',
+  display: 'swap',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-inter',
   display: 'swap',
 });
 
@@ -58,12 +66,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cormorantGaramond.variable} ${plusJakartaSans.variable} overflow-x-hidden`}>
-      <body className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] antialiased pb-16 lg:pb-0 overflow-x-hidden max-w-full">
-        {children}
-        <CartDrawer />
-        <WhatsAppFloatingWidget />
-        <MobileBottomNav />
+    <html lang="en" className={`${cormorantGaramond.variable} ${plusJakartaSans.variable} ${inter.variable} overflow-x-hidden`}>
+      <body className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] antialiased overflow-x-hidden max-w-full">
+        <StorefrontShell>
+          {children}
+          <CartDrawer />
+          <WhatsAppFloatingWidget />
+          <MobileBottomNav />
+        </StorefrontShell>
       </body>
     </html>
   );

@@ -11,18 +11,18 @@ interface CategoriesSectionProps {
 
 export default function CategoriesSection({ categories }: CategoriesSectionProps) {
   return (
-    <section className="py-12 sm:py-20 bg-[#FAF9F6] border-b border-stone-200/60">
+    <section className="py-12 sm:py-20 bg-[#0a0a0a] text-[#f1dcd0] border-b border-[#c9a45c]/15">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-14 space-y-2 sm:space-y-3">
-          <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.3em] uppercase text-[#9A7B1C]">
+          <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.3em] uppercase text-[#c9a45c]">
             Exquisite Craftsmanship
           </span>
-          <h2 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-semibold text-stone-900">
+          <h2 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-semibold text-[#f1dcd0]">
             Curated Collections
           </h2>
-          <div className="w-12 sm:w-16 h-0.5 bg-[#D4AF37] mx-auto rounded-full mt-1.5" />
-          <p className="text-xs sm:text-sm text-stone-600 font-light pt-1">
+          <div className="w-12 sm:w-16 h-0.5 bg-[#c9a45c] mx-auto rounded-full mt-1.5" />
+          <p className="text-xs sm:text-sm text-[#f1dcd0]/65 font-light pt-1">
             Explore waterproof, anti-tarnish fashion jewellery crafted with 18K micro gold PVD plating and sparkling AAA+ stones.
           </p>
         </div>
@@ -46,7 +46,7 @@ export default function CategoriesSection({ categories }: CategoriesSectionProps
                   />
                 </div>
               </div>
-              <span className="text-[11px] font-medium text-stone-800 mt-1.5 max-w-[70px] text-center truncate group-hover:text-[#9A7B1C]">
+              <span className="text-[11px] font-medium text-[#f1dcd0]/85 mt-1.5 max-w-[70px] text-center truncate group-hover:text-[#c9a45c]">
                 {cat.name}
               </span>
             </Link>
@@ -87,7 +87,7 @@ export default function CategoriesSection({ categories }: CategoriesSectionProps
               </div>
 
               {/* Text label below card for mobile clarity */}
-              <div className="mt-2.5 sm:mt-3.5 flex items-center gap-1 text-[11px] sm:text-xs uppercase tracking-widest font-medium text-stone-800 group-hover:text-[#9A7B1C] transition-colors">
+              <div className="mt-2.5 sm:mt-3.5 flex items-center gap-1 text-[11px] sm:text-xs uppercase tracking-widest font-medium text-[#f1dcd0]/80 group-hover:text-[#c9a45c] transition-colors">
                 <span>View {cat.name}</span>
                 <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>

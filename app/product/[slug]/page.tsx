@@ -216,7 +216,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAF9F6]">
+    <div className="flex flex-col min-h-screen bg-[#0a0a0a] text-[#f1dcd0]">
       {/* JSON-LD Product Schema */}
       <script
         type="application/ld+json"
