@@ -1,7 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ShieldCheck, Gem, Truck, RotateCcw } from 'lucide-react';
+import { gsap, LUXURY_EASE } from '@/lib/motion/gsap';
+import { useReducedMotion } from '@/lib/motion/useReducedMotion';
 
 const TRUST_ITEMS = [
   {
@@ -27,8 +29,49 @@ const TRUST_ITEMS = [
 ];
 
 export default function TrustBar() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || reducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      const cards = el.querySelectorAll('[data-trust-card]');
+      if (cards.length === 0) return;
+
+      /**
+       * TrustBar Stagger Reveal
+       * - Trigger: TrustBar top crosses 88% viewport
+       * - Ease: power3.out (0.85s duration, 0.08s stagger)
+       * - GPU transform + opacity only
+       */
+      gsap.fromTo(
+        cards,
+        { opacity: 0, y: 20 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.85,
+          stagger: 0.08,
+          ease: LUXURY_EASE.smooth,
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 88%',
+            once: true,
+          },
+        }
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [reducedMotion]);
+
   return (
-    <section className="bg-gradient-to-b from-[#1C1813] to-stone-950 text-white border-y border-[#D4AF37]/30 py-6 sm:py-8 shadow-inner">
+    <section
+      ref={sectionRef}
+      className="bg-[#0a0a0a] text-[#f1dcd0] border-y border-[#c9a45c]/20 py-7 sm:py-9"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Mobile Horizontal Snap Scroll (< md) */}
         <div className="flex md:hidden overflow-x-auto gap-3.5 pb-2 no-scrollbar -mx-4 px-4 snap-x snap-mandatory">
@@ -37,16 +80,16 @@ export default function TrustBar() {
             return (
               <div
                 key={idx}
-                className="flex items-center gap-3 bg-stone-900/80 border border-[#D4AF37]/25 rounded-2xl p-3.5 min-w-[260px] flex-shrink-0 snap-start shadow-sm"
+                className="flex items-center gap-3 bg-[#121110] border border-[#c9a45c]/25 rounded-2xl p-3.5 min-w-[260px] flex-shrink-0 snap-start"
               >
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D4AF37]/20 to-[#9A7B1C]/20 border border-[#D4AF37]/40 flex items-center justify-center text-[#E6CA65] flex-shrink-0 shadow">
-                  <Icon className="w-5 h-5 text-[#D4AF37]" />
+                <div className="w-10 h-10 rounded-xl bg-[#c9a45c]/10 border border-[#c9a45c]/35 flex items-center justify-center text-[#c9a45c] flex-shrink-0">
+                  <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="font-serif text-sm font-semibold text-white tracking-wide truncate">
+                  <h4 className="font-serif text-sm font-semibold text-[#f1dcd0] tracking-wide truncate">
                     {item.title}
                   </h4>
-                  <p className="text-[10px] text-stone-400 leading-tight mt-0.5 line-clamp-2">
+                  <p className="text-[10.5px] text-[#f1dcd0]/60 leading-tight mt-0.5 line-clamp-2">
                     {item.subtitle}
                   </p>
                 </div>
@@ -56,22 +99,23 @@ export default function TrustBar() {
         </div>
 
         {/* Desktop & Tablet 4-Column Grid (>= md) */}
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-5">
           {TRUST_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             return (
               <div
                 key={idx}
-                className="flex items-center gap-3.5 p-3 rounded-2xl bg-stone-900/40 border border-[#D4AF37]/20 hover:border-[#D4AF37]/50 hover:bg-stone-900/70 transition-all duration-300 group"
+                data-trust-card
+                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#11100e] border border-[#c9a45c]/20 hover:border-[#c9a45c]/50 hover:bg-[#171511] transition-colors duration-300 group will-change-transform"
               >
-                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#D4AF37]/20 to-[#9A7B1C]/20 border border-[#D4AF37]/40 flex items-center justify-center text-[#E6CA65] flex-shrink-0 group-hover:scale-110 transition-transform shadow">
-                  <Icon className="w-5 h-5 text-[#D4AF37]" />
+                <div className="w-11 h-11 rounded-xl bg-[#c9a45c]/10 border border-[#c9a45c]/35 flex items-center justify-center text-[#c9a45c] flex-shrink-0 group-hover:scale-105 transition-transform duration-300">
+                  <Icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-serif text-sm font-semibold text-white tracking-wide group-hover:text-[#E6CA65] transition-colors">
+                  <h4 className="font-serif text-sm font-semibold text-[#f1dcd0] tracking-wide group-hover:text-[#c9a45c] transition-colors">
                     {item.title}
                   </h4>
-                  <p className="text-[11px] text-stone-400 leading-snug mt-0.5">
+                  <p className="text-[11px] text-[#f1dcd0]/60 leading-snug mt-0.5">
                     {item.subtitle}
                   </p>
                 </div>
@@ -83,4 +127,3 @@ export default function TrustBar() {
     </section>
   );
 }
-
